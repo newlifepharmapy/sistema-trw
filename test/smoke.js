@@ -369,6 +369,10 @@ function client() {
   fs = (await adm('/api/data')).data.suppliers.find(x => x.id === fo.id);
   assert(fs.saldoUsd === 700, 'lançamento cancelado sai do saldo');
   assert((await adm(`/api/supplier-moves/${pixId}`, 'DELETE', {})).status === 403, 'excluir lançamento exige permissão de excluir');
+  await adm(`/api/suppliers/${fo.id}/moves`, 'POST', { tipo: 'debito', moeda: 'USD', valor: 50, descricao: 'juros' });
+  await adm(`/api/suppliers/${fo.id}/moves`, 'POST', { tipo: 'credito', moeda: 'USD', valor: 20, descricao: 'desconto' });
+  fs = (await adm('/api/data')).data.suppliers.find(x => x.id === fo.id);
+  assert(fs.saldoUsd === 730 && fs.compraUsd === 1050, 'débito aumenta e crédito diminui o saldo com o fornecedor');
   assert((await adm(`/api/suppliers/${fo.id}`, 'DELETE', {})).status === 200 && !(await adm('/api/data')).data.suppliers.some(x => x.id === fo.id), 'fornecedor desativado sai da lista');
   await adm('/api/loja/config', 'POST', { ativo: true });
   console.log('\nTodos os testes passaram.');

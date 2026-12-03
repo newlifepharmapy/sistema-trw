@@ -508,12 +508,12 @@ app.delete('/api/customer-moves/:id', auth, need('excluir'), h(async (req, res) 
 
 // ---------- negócios / fornecedores ----------
 // goods taken on credit raise what we owe; payments in PIX, USDT, cash or goods lower it. Each move keeps the rate of its day.
-const SUP_TIPOS = ['compra', 'pix', 'usdt', 'efetivo', 'mercadoria'];
+const SUP_TIPOS = ['compra', 'debito', 'pix', 'usdt', 'efetivo', 'mercadoria', 'credito'];
 const SBAL = `select fornecedor_id,
-  sum(case when tipo='compra' then 1 else 0 end * case when moeda='USD' then valor else valor / nullif(cotacao,0) end) compra_usd,
-  sum(case when tipo='compra' then 0 else 1 end * case when moeda='USD' then valor else valor / nullif(cotacao,0) end) pago_usd,
-  sum(case when tipo='compra' then 1 else -1 end * case when moeda='USD' then valor else valor / nullif(cotacao,0) end) usd,
-  sum(case when tipo='compra' then 1 else -1 end * case when moeda='BRL' then valor else valor * cotacao end) brl,
+  sum(case when tipo in ('compra','debito') then 1 else 0 end * case when moeda='USD' then valor else valor / nullif(cotacao,0) end) compra_usd,
+  sum(case when tipo in ('compra','debito') then 0 else 1 end * case when moeda='USD' then valor else valor / nullif(cotacao,0) end) pago_usd,
+  sum(case when tipo in ('compra','debito') then 1 else -1 end * case when moeda='USD' then valor else valor / nullif(cotacao,0) end) usd,
+  sum(case when tipo in ('compra','debito') then 1 else -1 end * case when moeda='BRL' then valor else valor * cotacao end) brl,
   max(data) ultimo from supplier_moves where not cancelado group by fornecedor_id`;
 const mapSupplier = r => ({ id: r.id, nome: r.nome, telefone: r.telefone, obs: r.obs, ativo: r.ativo,
   compraUsd: r2(+r.compra_usd || 0), pagoUsd: r2(+r.pago_usd || 0), saldoUsd: r2(+r.usd || 0), saldoBrl: r2(+r.brl || 0), ultimo: r.ultimo || null });

@@ -853,7 +853,9 @@ function renderCliDetail() {
 /* ---------- negócios / fornecedores ---------- */
 // one simple sheet per supplier: goods taken on credit raise what we owe, payments (money or goods) lower it.
 // Each move keeps the rate of its own day, so the converted balance does not move with the dollar.
-const FTIPOS = { compra: 'Mercadoria a crédito', pix: 'Pagamento PIX / Transf.', usdt: 'Pagamento USDT', efetivo: 'Pagamento EFETIVO', mercadoria: 'Pagamento em mercadoria' };
+const FTIPOS = { compra: 'Mercadoria a crédito', debito: 'Débito', pix: 'Pagamento PIX / Transf.', usdt: 'Pagamento USDT', efetivo: 'Pagamento EFETIVO', mercadoria: 'Pagamento em mercadoria', credito: 'Crédito' };
+// what raises the debt with the supplier; everything else lowers it
+const fDebt = t => t === 'compra' || t === 'debito';
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const mvUsd = m => m.moeda === 'USD' ? +m.valor : +m.valor / (+m.cotacao || 1);
 const mvBrl = m => m.moeda === 'BRL' ? +m.valor : +m.valor * (+m.cotacao || 0);
@@ -891,7 +893,7 @@ document.addEventListener('click', async e => {
     const body = { tipo: $('#fmTipo').value, moeda: $('#fmCur').value, valor: +$('#fmVal').value, descricao: $('#fmDesc').value, data: $('#fmData').value };
     if (!(body.valor > 0)) return toast('Informe o valor.', true);
     if (S.fmEdit) { const id = S.fmEdit; if (await act(() => api(`/supplier-moves/${id}`, 'PUT', body), 'Lançamento alterado.')) S.fmEdit = null; return; }
-    if (await act(() => api(`/suppliers/${S.fornView}/moves`, 'POST', body), body.tipo === 'compra' ? 'Mercadoria a crédito lançada.' : 'Pagamento lançado.')) { $('#fmVal').value = ''; $('#fmDesc').value = ''; }
+    if (await act(() => api(`/suppliers/${S.fornView}/moves`, 'POST', body), body.tipo === 'compra' ? 'Mercadoria a crédito lançada.' : body.tipo === 'debito' ? 'Débito lançado.' : body.tipo === 'credito' ? 'Crédito lançado.' : 'Pagamento lançado.')) { $('#fmVal').value = ''; $('#fmDesc').value = ''; }
   }
 });
 function renderForn() {
@@ -918,12 +920,12 @@ function renderFornDetail() {
   const sel = (a, b) => a === b ? ' selected' : '';
   // running balance in date order: what is still owed after each line
   let ru = 0, rb = 0;
-  const rows = moves.map(m => { if (!m.cancelado) { const s = m.tipo === 'compra' ? 1 : -1; ru += s * mvUsd(m); rb += s * mvBrl(m); } return { m, ru, rb }; }).reverse();
+  const rows = moves.map(m => { if (!m.cancelado) { const s = fDebt(m.tipo) ? 1 : -1; ru += s * mvUsd(m); rb += s * mvBrl(m); } return { m, ru, rb }; }).reverse();
   const nowM = today().slice(0, 7), live = moves.filter(m => !m.cancelado);
   const k = (label, v, sub) => `<div class="kpi"><span class="lbl">${label}</span><span class="v">${v}</span><span class="s">${sub}</span></div>`;
   $('#fDetail').innerHTML = `
     <div class="row between"><h2>${esc(f.nome)}</h2><div class="row" style="gap:8px"><span class="hint">${esc(f.telefone || '')}</span><button class="btn small danger" data-foff="${f.id}">Desativar fornecedor</button>${can('excluir') ? ` <button class="btn small danger" data-fdel="${f.id}" title="Apaga o fornecedor e todos os lançamentos de vez">Excluir fornecedor</button>` : ''}</div></div>
-    <div class="kpis" style="margin:12px 0">${k(fs.saldoUsd > .005 ? 'Saldo a pagar' : fs.saldoUsd < -.005 ? 'Crédito com o fornecedor' : 'Saldo', Math.abs(fs.saldoUsd) < .005 ? 'quitado' : `<span class="${fs.saldoUsd > 0 ? 'neg' : 'pos'}">${fm(Math.abs(fs.saldoUsd), 'USD')}</span>`, Math.abs(fs.saldoUsd) < .005 ? 'nada a pagar' : fm(Math.abs(fs.saldoBrl), 'BRL'))}${k('Pego a crédito', fm(fs.compraUsd, 'USD'), plural(live.filter(m => m.tipo === 'compra').length, 'lançamento', 'lançamentos'))}${k('Pago', fm(fs.pagoUsd, 'USD'), plural(live.filter(m => m.tipo !== 'compra').length, 'pagamento', 'pagamentos'))}${k('Pago neste mês', fm(live.filter(m => m.tipo !== 'compra' && String(m.data).slice(0, 7) === nowM).reduce((a, m) => a + mvUsd(m), 0), 'USD'), 'em valor e em mercadoria')}</div>
+    <div class="kpis" style="margin:12px 0">${k(fs.saldoUsd > .005 ? 'Saldo a pagar' : fs.saldoUsd < -.005 ? 'Crédito com o fornecedor' : 'Saldo', Math.abs(fs.saldoUsd) < .005 ? 'quitado' : `<span class="${fs.saldoUsd > 0 ? 'neg' : 'pos'}">${fm(Math.abs(fs.saldoUsd), 'USD')}</span>`, Math.abs(fs.saldoUsd) < .005 ? 'nada a pagar' : fm(Math.abs(fs.saldoBrl), 'BRL'))}${k('Pego a crédito', fm(fs.compraUsd, 'USD'), plural(live.filter(m => fDebt(m.tipo)).length, 'lançamento', 'lançamentos'))}${k('Pago', fm(fs.pagoUsd, 'USD'), plural(live.filter(m => !fDebt(m.tipo)).length, 'pagamento', 'pagamentos'))}${k('Pago neste mês', fm(live.filter(m => !fDebt(m.tipo) && String(m.data).slice(0, 7) === nowM).reduce((a, m) => a + mvUsd(m), 0), 'USD'), 'em valor e em mercadoria')}</div>
     <h3 id="fmTitle">${em ? `Editar lançamento de ${fDate(em.data)}` : 'Novo lançamento'}</h3>
     ${em ? `<div class="editbar">Editando um lançamento. O câmbio continua o do dia em que foi lançado (${fRate(em.cotacao)}).</div>` : ''}
     <div class="fields fmform">
@@ -935,7 +937,7 @@ function renderFornDetail() {
       <div class="field end row" style="gap:6px"><button class="btn primary" id="fmAdd">${em ? 'Salvar alteração' : 'Lançar'}</button>${em ? '<button class="btn" id="fmEditCancel">Cancelar edição</button>' : ''}</div>
     </div>
     <h3>Planilha</h3>
-    <div class="tablewrap">${moves.length ? `<table class="fsheet"><thead><tr><th>Data</th><th>Tipo de pagamento</th><th>Descrição</th><th class="r">Valor</th><th class="r">Saldo</th><th>Lançado por</th><th></th></tr></thead><tbody>${rows.map(({ m, ru, rb }) => `<tr class="${m.cancelado ? 'cancel' : ''}"><td class="num">${fDate(m.data)}</td><td>${m.tipo === 'compra' ? `<span class="pill bad">${FTIPOS.compra}</span>` : `<span class="pill ok">${FTIPOS[m.tipo]}</span>`}</td><td>${esc(m.descricao || '—')}</td><td class="r num"><b class="${m.tipo === 'compra' ? 'neg' : 'pos'}">${m.tipo === 'compra' ? '+' : '−'} ${fm(+m.valor, m.moeda)}</b>${m.moeda === 'BRL' ? `<div class="hint">${fm(mvUsd(m), 'USD')} · ${fRate(m.cotacao)}</div>` : ''}</td><td class="r num">${m.cancelado ? '<span class="pill bad">cancelado</span>' : fm(ru, 'USD')}</td><td>${esc(m.criadoPor)}</td><td class="r" style="white-space:nowrap">${m.cancelado ? '' : `<button class="btn small" data-fmedit="${m.id}">Editar</button> <button class="btn small danger" data-fmcancel="${m.id}">Cancelar</button>`}${can('excluir') ? ` <button class="btn small danger" data-fmdel="${m.id}" title="Apaga o lançamento de vez">Excluir</button>` : ''}</td></tr>`).join('')}</tbody>
+    <div class="tablewrap">${moves.length ? `<table class="fsheet"><thead><tr><th>Data</th><th>Tipo de pagamento</th><th>Descrição</th><th class="r">Valor</th><th class="r">Saldo</th><th>Lançado por</th><th></th></tr></thead><tbody>${rows.map(({ m, ru, rb }) => `<tr class="${m.cancelado ? 'cancel' : ''}"><td class="num">${fDate(m.data)}</td><td>${fDebt(m.tipo) ? `<span class="pill bad">${FTIPOS[m.tipo]}</span>` : `<span class="pill ok">${FTIPOS[m.tipo]}</span>`}</td><td>${esc(m.descricao || '—')}</td><td class="r num"><b class="${fDebt(m.tipo) ? 'neg' : 'pos'}">${fDebt(m.tipo) ? '+' : '−'} ${fm(+m.valor, m.moeda)}</b>${m.moeda === 'BRL' ? `<div class="hint">${fm(mvUsd(m), 'USD')} · ${fRate(m.cotacao)}</div>` : ''}</td><td class="r num">${m.cancelado ? '<span class="pill bad">cancelado</span>' : fm(ru, 'USD')}</td><td>${esc(m.criadoPor)}</td><td class="r" style="white-space:nowrap">${m.cancelado ? '' : `<button class="btn small" data-fmedit="${m.id}">Editar</button> <button class="btn small danger" data-fmcancel="${m.id}">Cancelar</button>`}${can('excluir') ? ` <button class="btn small danger" data-fmdel="${m.id}" title="Apaga o lançamento de vez">Excluir</button>` : ''}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td>Total</td><td></td><td></td><td class="r num">${owe(fs.saldoUsd, fs.saldoBrl)}</td><td></td><td></td></tr></tfoot></table>` : '<div class="empty">Nenhum lançamento ainda. Lance acima a mercadoria pega a crédito e os pagamentos.</div>'}</div>`;
 }
 

@@ -253,7 +253,7 @@ create table if not exists supplier_moves (
   fornecedor_id int not null references suppliers(id) on delete cascade,
   data date not null,
   ts bigint not null,
-  tipo text not null check (tipo in ('compra','pix','usdt','efetivo','mercadoria')),
+  tipo text not null,
   moeda text not null check (moeda in ('USD','BRL')),
   valor numeric not null,
   cotacao numeric not null,
@@ -263,6 +263,9 @@ create table if not exists supplier_moves (
   cancelado_por text,
   cancelado_em bigint
 );
+-- 'debito' raises what we owe like goods on credit; 'credito' lowers it like a payment
+alter table supplier_moves drop constraint if exists supplier_moves_tipo_check;
+alter table supplier_moves add constraint supplier_moves_tipo_check check (tipo in ('compra','debito','pix','usdt','efetivo','mercadoria','credito'));
 create index if not exists supplier_moves_forn_idx on supplier_moves (fornecedor_id, data, ts);
 -- one-time data changes already applied
 create table if not exists migrations (name text primary key, ts bigint not null);
