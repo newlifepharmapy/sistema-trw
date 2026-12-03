@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="loja.css?v=20261030a">
+<link rel="stylesheet" href="loja.css?v=20261203a">
 </head>
 <body>
 <header class="top">
@@ -25,7 +25,12 @@
     <a class="brand" href="#" id="brand"><img src="marca/logo.svg" alt="New Life Pharma" width="245" height="54" id="brandLogo"></a>
     <label class="search" id="searchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="q" placeholder="Buscar produto ou marca" autocomplete="off" aria-label="Buscar"></label>
     <div class="store" id="storeSw" role="group" aria-label="Loja"></div>
-    <button class="cart-btn" id="cartBtn" aria-label="Abrir pedido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg><span class="cart-n" id="cartN" hidden>0</span></button>
+    <div class="top-act">
+      <a class="login" href="https://sistema.trwtradegroup.com/" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Entrar</span></a>
+      <div class="fx fx-d" hidden title="Cotação do dólar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><b class="fxV"></b><span class="fxT"></span></div>
+      <button class="cart-btn" id="cartBtn" aria-label="Abrir pedido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg><span class="cart-n" id="cartN" hidden>0</span></button>
+    </div>
+    <div class="fx fx-m" hidden title="Cotação do dólar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><b class="fxV"></b><span class="fxT"></span></div>
   </div>
 </header>
 
@@ -83,6 +88,6 @@
 </aside>
 
 <div class="toast" id="toast" hidden></div>
-<script src="loja.js?v=20261030a"></script>
+<script src="loja.js?v=20261203a"></script>
 </body>
 </html>

@@ -53,7 +53,9 @@ module.exports = ({ app, pool, auth, need, h, bad, bump, str, num, r2, todayStr,
     const cfg = await config();
     const lojas = LOJAS.filter(l => cfg.lojas[l].ativo);
     const { lojas: _l, validadeDias, mostrarEsgotados, mostrarSemPreco, ...pub } = cfg;
-    const base = { ...pub, lojas: lojas.map(l => ({ id: l, nome: NOMES[l], moeda: l === 'PY' ? 'USD' : 'BRL', whatsapp: cfg.lojas[l].whatsapp })), pagamentos: PAYS };
+    // today's dollar rate for the header (US$ 1 = R$ x,xx and the time it was last updated)
+    const { rows: fx } = await pool.query('select cotacao, atualizado_em from settings where id=1');
+    const base = { ...pub, cotacao: fx[0] && +fx[0].cotacao || null, cotacaoEm: fx[0] && +fx[0].atualizado_em || null, lojas: lojas.map(l => ({ id: l, nome: NOMES[l], moeda: l === 'PY' ? 'USD' : 'BRL', whatsapp: cfg.lojas[l].whatsapp })), pagamentos: PAYS };
     if (!cfg.ativo || !lojas.length) return res.json({ ...base, fechada: true, produtos: [], categorias: [] });
     const l = lojas.includes(req.query.l) ? req.query.l : lojas[0];
     const items = (await listed(l, await currentRate())).filter(x => (x.qtd > 0 || mostrarEsgotados) && (x.preco > 0 || mostrarSemPreco));

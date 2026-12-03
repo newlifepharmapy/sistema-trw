@@ -21,7 +21,15 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .top-in { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "store brand cart" "search search search"; align-items: center; column-gap: 20px; row-gap: 14px; padding-top: 16px; padding-bottom: 40px; }
 .top-in .brand { grid-area: brand; justify-self: center; }
 .top-in .store { grid-area: store; justify-self: start; }
-.top-in .cart-btn { grid-area: cart; justify-self: end; }
+.top-in .top-act { grid-area: cart; justify-self: end; display: flex; align-items: center; gap: 14px; }
+.login { display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-weight: 600; font-size: .95rem; padding: 6px 4px; border-radius: 8px; white-space: nowrap; }
+.login svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.login:hover { color: #ebd9a3; }
+.fx { display: inline-flex; align-items: center; gap: 10px; background: rgba(0, 0, 0, .2); border: 1px solid rgba(201, 162, 78, .22); border-radius: 8px; padding: 7px 12px; font-size: .86rem; color: #fff; white-space: nowrap; }
+.fx svg { width: 15px; height: 15px; fill: none; stroke: #ebd9a3; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.fx b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.fx span { color: rgba(255, 255, 255, .5); font-variant-numeric: tabular-nums; }
+.fx[hidden], .fx.fx-m { display: none; }
 .top-in .search { grid-area: search; justify-self: center; width: min(620px, 100%); }
 .brand { min-width: 0; display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font: 500 1.35rem/1 var(--serif); letter-spacing: -.01em; white-space: nowrap; }
 .brand img { height: 54px; width: auto; display: block; }
@@ -202,6 +210,8 @@ a.add { text-decoration: none; text-align: center; }
 .toast.err { background: #b2453a; color: #fff; }
 
 @media (max-width: 860px) {
+  .top-in .top-act { gap: 8px; }
+  .login span, .fx span { display: none; }
   .top-in { column-gap: 10px; row-gap: 10px; padding-top: 10px; padding-bottom: 28px; }
   .brand img { height: 40px; }
   .top-in .search { width: 100%; height: 42px; }
@@ -218,6 +228,11 @@ a.add { text-decoration: none; text-align: center; }
   .store button img { width: 18px; height: 12px; }
   .top-in { column-gap: 8px; }
   .brand img { height: 36px; }
+  .top-in { grid-template-areas: "store brand cart" "search search search" "fx fx fx"; }
+  .fx.fx-d { display: none; }
+  .fx.fx-m:not([hidden]) { display: inline-flex; grid-area: fx; justify-self: center; padding: 5px 12px; font-size: .82rem; }
+  .fx-m span { display: inline; }
+  .login { padding: 6px 2px; }
   .toast { bottom: auto; top: 14px; }
   .store button .lbl { display: none; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }

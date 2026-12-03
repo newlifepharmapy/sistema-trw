@@ -35,13 +35,22 @@ const stepIn = (p, q, k) => `<button type="button" data-d="-1" aria-label="Dimin
 const stepper = (p, q, k) => `<div class="step" data-step="${p.id}" data-k="${k}">${stepIn(p, q, k)}</div>`;
 
 /* ---------- catalog ---------- */
+// header: today's dollar rate and the time it was last updated
+function drawFx() {
+  const d = S.data, ok = d && d.cotacao > 0;
+  document.querySelectorAll('.fx').forEach(el => {
+    el.hidden = !ok; if (!ok) return;
+    el.querySelector('.fxV').textContent = 'US$ 1 = R$ ' + d.cotacao.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    el.querySelector('.fxT').textContent = d.cotacaoEm ? new Date(d.cotacaoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  });
+}
 async function load(keepScroll) {
   try {
     const d = await api('catalogo' + (S.loja ? '?l=' + S.loja : ''));
     S.data = d;
     if (d.loja && d.loja !== S.loja) { S.loja = d.loja; ls.set('loja_store', S.loja); }
     loadCart(); fitCart();
-    renderShell(); renderGrid();
+    renderShell(); renderGrid(); drawFx();
     if (!$('#drawer').classList.contains('open') || S.step === 'cart') renderCart();
     if (!keepScroll) window.scrollTo(0, 0);
   } catch (e) {
