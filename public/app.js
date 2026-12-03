@@ -5,7 +5,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOJAS = { PY: { nome: 'Paraguay', cur: 'USD' }, SP: { nome: 'São Paulo', cur: 'BRL' } };
 const PAYS = ['PIX / Transf.', 'USDT', 'EFETIVO'];
-const TITLES = { dash: 'Dashboard', PY: 'Vendas Paraguay', SP: 'Vendas São Paulo', orc: 'Orçamentos', hist: 'Histórico de vendas', cli: 'Clientes', tab: 'Tabela WhatsApp', stock: 'Estoque total', stPY: 'Estoque Paraguay', stSP: 'Estoque São Paulo', prod: 'Produtos', buy: 'Compras e entradas', trf: 'Transferência PY → SP', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', shop: 'Loja online' };
+const TITLES = { dash: 'Dashboard', PY: 'Vendas Paraguay', SP: 'Vendas São Paulo', orc: 'Orçamentos', hist: 'Histórico de vendas', cli: 'Clientes', forn: 'Negócios / Fornecedores', tab: 'Tabela WhatsApp', stock: 'Estoque total', stPY: 'Estoque Paraguay', stSP: 'Estoque São Paulo', prod: 'Produtos', buy: 'Compras e entradas', trf: 'Transferência PY → SP', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', shop: 'Loja online' };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 const S = { v: null, rate: null, settings: null, historico: [], users: [], products: [], sales: [], purchases: [], imports: [], transfers: [], trfItems: [], quotes: [], orcItems: [], me: null, tab: null,
@@ -53,6 +53,7 @@ const PERMS = [
   ['vendas_PY', 'Vender no Paraguay', 'Aba Vendas Paraguay'],
   ['vendas_SP', 'Vender em São Paulo', 'Aba Vendas São Paulo'],
   ['clientes', 'Clientes', 'Cadastro de clientes, histórico de compras, crédito e débito'],
+  ['fornecedores', 'Negócios / Fornecedores', 'Contas com fornecedores: mercadoria a crédito e pagamentos'],
   ['lucro', 'Ver lucro e custos', 'Custo, lucro e margem nas vendas, no histórico, nos orçamentos e no dashboard'],
   ['cancelar', 'Cancelar operações', 'Vendas, compras e importações: desfaz no estoque e fica no histórico'],
   ['excluir', 'Excluir definitivamente', 'Apaga de vez o que foi cancelado, produtos, cotações e usuários inativos'],
@@ -66,7 +67,7 @@ const PERMS = [
 const PRESET = { supervisor: PERMS.map(p => p[0]).filter(p => p !== 'excluir'), vendedor: ['vendas_PY'] };
 const can = p => !!(S.me && (S.me.permissoes || []).includes(p));
 const canStore = l => can('vendas_' + l);
-const TAB_PERM = { cli: 'clientes', dash: 'dash', PY: 'vendas_PY', SP: 'vendas_SP', buy: 'compras', trf: 'compras', imp: 'importacoes', fx: 'cambio', users: 'usuarios', nota: 'usuarios', bot: 'usuarios', shop: 'usuarios' };
+const TAB_PERM = { cli: 'clientes', forn: 'fornecedores', dash: 'dash', PY: 'vendas_PY', SP: 'vendas_SP', buy: 'compras', trf: 'compras', imp: 'importacoes', fx: 'cambio', users: 'usuarios', nota: 'usuarios', bot: 'usuarios', shop: 'usuarios' };
 const stockOf = (p, l) => +(p.estoque?.[l] ?? 0);
 // SP units carry the freight paid to bring them, so their cost can be higher than in PY
 const costOf = (p, l) => +(l === 'SP' && p.custoSp != null ? p.custoSp : p.custo) || 0;
@@ -162,7 +163,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 function setLive(ok) { $('#live').classList.toggle('off', !ok); $('#live span').textContent = ok ? 'Online' : 'Sem conexão'; }
 async function loadData() {
   const d = await api('/data');
-  Object.assign(S, { v: d.v, settings: d.settings, historico: d.historico, products: d.products, sales: d.sales, purchases: d.purchases, imports: d.imports, users: d.users, transfers: d.transfers || [], quotes: d.quotes || [], customers: d.customers || [], shopCats: d.shopCats || [] });
+  Object.assign(S, { v: d.v, settings: d.settings, historico: d.historico, products: d.products, sales: d.sales, purchases: d.purchases, imports: d.imports, users: d.users, transfers: d.transfers || [], quotes: d.quotes || [], customers: d.customers || [], suppliers: d.suppliers || [], shopCats: d.shopCats || [] });
   S.rate = d.settings && +d.settings.cotacao || null;
   fillDatalists();
   // permissions changed by a supervisor take effect on the next refresh, without logging out
@@ -252,7 +253,7 @@ function refresh() {
   $('#rateWhen').textContent = at ? (isToday ? 'hoje ' + fTime(at) : 'em ' + new Date(+at).toLocaleDateString('pt-BR')) : '';
   $('#rateWhen').className = 'when' + (at && !isToday ? ' pill warn' : '');
   $('#noRate').hidden = !!S.rate;
-  ({ dash: renderDash, PY: () => renderSaleData('PY'), SP: () => renderSaleData('SP'), orc: renderOrc, hist: renderHist, cli: renderCli, tab: renderTab, buy: renderBuy, trf: renderTrf, imp: renderImp, prod: renderProd, stock: renderStock, stPY: () => renderStore('PY'), stSP: () => renderStore('SP'), fx: renderFx, users: renderUsers, nota: renderNota, bot: renderBot, shop: renderShop })[S.tab]?.();
+  ({ dash: renderDash, PY: () => renderSaleData('PY'), SP: () => renderSaleData('SP'), orc: renderOrc, hist: renderHist, cli: renderCli, forn: renderForn, tab: renderTab, buy: renderBuy, trf: renderTrf, imp: renderImp, prod: renderProd, stock: renderStock, stPY: () => renderStore('PY'), stSP: () => renderStore('SP'), fx: renderFx, users: renderUsers, nota: renderNota, bot: renderBot, shop: renderShop })[S.tab]?.();
 }
 
 /* ---------- sale panes ---------- */
@@ -847,6 +848,95 @@ function renderCliDetail() {
       return `<tr class="${x.cancelada ? 'cancel' : ''}"><td class="num">${fDate(x.data)}<div class="hint">nº ${x.id}</div></td><td><span class="pill ${x.loja.toLowerCase()}">${x.loja}</span></td><td style="min-width:260px">${itemLines(x.itens, x.moeda, can('lucro') ? itemProfit(x) : null)}</td><td>${esc(x.pagamento)}</td><td class="r num"><b>${fm(x.total, x.moeda)}</b><div class="hint">${fm(saleIn(x, o), o)}</div></td>${can('lucro') ? profitCell(x) : ''}
         <td class="r" style="white-space:nowrap"><button class="btn small" data-sprint="${x.id}">Imprimir</button>${x.cancelada ? ' <span class="pill bad">cancelada</span>' : debited.has(x.id) ? ' <span class="pill">no débito</span>' : ` <button class="btn small" data-sdeb="${x.id}" title="Lança o valor desta venda como débito do cliente">Lançar no débito</button>`}</td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Nenhuma compra registrada com o nome deste cliente.</div>'}</div>
     ${quotes.length ? `<h3>Orçamentos</h3><div class="tablewrap"><table><thead><tr><th>Nº</th><th>Data</th><th>Itens</th><th>Situação</th><th class="r">Total</th></tr></thead><tbody>${quotes.map(q => `<tr class="${q.status === 'cancelado' ? 'cancel' : ''}"><td class="num">${String(q.id).padStart(6, '0')}</td><td class="num">${fDate(q.data)}</td><td>${itemLines(q.itens, q.moeda)}</td><td>${q.status === 'vendido' ? '<span class="pill ok">virou venda</span>' : q.status === 'cancelado' ? '<span class="pill bad">cancelado</span>' : '<span class="pill">em aberto</span>'}</td><td class="r num">${fm(q.total, q.moeda)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+
+/* ---------- negócios / fornecedores ---------- */
+// one simple sheet per supplier: goods taken on credit raise what we owe, payments (money or goods) lower it.
+// Each move keeps the rate of its own day, so the converted balance does not move with the dollar.
+const FTIPOS = { compra: 'Mercadoria a crédito', pix: 'Pagamento PIX / Transf.', usdt: 'Pagamento USDT', efetivo: 'Pagamento EFETIVO', mercadoria: 'Pagamento em mercadoria' };
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+const mvUsd = m => m.moeda === 'USD' ? +m.valor : +m.valor / (+m.cotacao || 1);
+const mvBrl = m => m.moeda === 'BRL' ? +m.valor : +m.valor * (+m.cotacao || 0);
+const owe = (usd, brl) => Math.abs(usd) < .005 ? '<span class="hint">quitado</span>'
+  : `<b class="${usd > 0 ? 'neg' : 'pos'}">${usd > 0 ? 'a pagar ' : 'crédito '}${fm(Math.abs(usd), 'USD')}</b><div class="hint">${fm(Math.abs(brl), 'BRL')}</div>`;
+$('#fFind').oninput = () => renderForn();
+function fornForm(f) { $('#fNome').value = f?.nome || ''; $('#fTel').value = f?.telefone || ''; $('#fObs').value = f?.obs || ''; }
+$('#fSave').onclick = async () => {
+  const body = { nome: $('#fNome').value, telefone: $('#fTel').value, obs: $('#fObs').value };
+  if (!body.nome.trim()) return toast('Informe o nome do fornecedor.', true);
+  const ok = await act(() => api(S.fornEdit ? '/suppliers/' + S.fornEdit : '/suppliers', S.fornEdit ? 'PUT' : 'POST', body), S.fornEdit ? 'Fornecedor alterado.' : 'Fornecedor cadastrado.');
+  if (ok) { if (S.fornEdit && S.fornView === S.fornEdit) S.fornDataV = null; S.fornEdit = null; fornForm(); renderForn(); }
+};
+$('#fEditCancel').onclick = () => { S.fornEdit = null; fornForm(); renderForn(); };
+async function loadForn(id) {
+  try { S.fornData = await api('/suppliers/' + id); S.fornDataV = S.v; } catch (e) { if (!e.handled) toast(e.message, true); S.fornView = null; S.fornData = null; }
+  renderForn();
+}
+const closeForn = () => { S.fornView = null; S.fornData = null; S.fmEdit = null; $('#fDetail').hidden = true; $('#fDetail').innerHTML = ''; };
+document.addEventListener('click', async e => {
+  const v = e.target.closest('[data-fview]');
+  if (v) {
+    S.fmEdit = null;
+    if (S.fornView === +v.dataset.fview) { closeForn(); renderForn(); return; }
+    S.fornView = +v.dataset.fview; S.fornData = null; $('#fDetail').hidden = false; $('#fDetail').innerHTML = '<div class="empty">Carregando…</div>'; renderForn(); $('#fDetail').scrollIntoView({ behavior: 'smooth' }); loadForn(S.fornView);
+  }
+  const ed = e.target.closest('[data-fedit]'); if (ed) { const f = S.suppliers.find(x => x.id === +ed.dataset.fedit); S.fornEdit = f?.id || null; fornForm(f); renderForn(); $('#fTitle').scrollIntoView({ behavior: 'smooth' }); }
+  const off = e.target.closest('[data-foff]'); if (off) { if (!armed(off, 'Confirmar', 'Desativar fornecedor')) return; off.disabled = true; if (await act(() => api('/suppliers/' + off.dataset.foff, 'DELETE', {}), 'Fornecedor desativado.')) { closeForn(); renderForn(); } }
+  const fd = e.target.closest('[data-fdel]'); if (fd) { if (!armed(fd, 'Apagar de vez?', 'Excluir fornecedor')) return; fd.disabled = true; if (await act(() => api(`/suppliers/${fd.dataset.fdel}/definitivo`, 'DELETE', {}), 'Fornecedor e lançamentos excluídos.')) { closeForn(); renderForn(); } }
+  const me = e.target.closest('[data-fmedit]'); if (me) { S.fmEdit = +me.dataset.fmedit; renderFornDetail(); $('#fmTitle').scrollIntoView({ behavior: 'smooth' }); $('#fmVal').focus(); }
+  if (e.target.closest('#fmEditCancel')) { S.fmEdit = null; renderFornDetail(); }
+  const mc = e.target.closest('[data-fmcancel]'); if (mc) { if (!armed(mc, 'Confirmar', 'Cancelar')) return; mc.disabled = true; await act(() => api(`/supplier-moves/${mc.dataset.fmcancel}/cancel`, 'POST', {}), 'Lançamento cancelado.'); }
+  const md = e.target.closest('[data-fmdel]'); if (md) { if (!armed(md, 'Apagar de vez?', 'Excluir')) return; md.disabled = true; if (S.fmEdit === +md.dataset.fmdel) S.fmEdit = null; await act(() => api(`/supplier-moves/${md.dataset.fmdel}`, 'DELETE', {}), 'Lançamento excluído.'); }
+  if (e.target.closest('#fmAdd')) {
+    const body = { tipo: $('#fmTipo').value, moeda: $('#fmCur').value, valor: +$('#fmVal').value, descricao: $('#fmDesc').value, data: $('#fmData').value };
+    if (!(body.valor > 0)) return toast('Informe o valor.', true);
+    if (S.fmEdit) { const id = S.fmEdit; if (await act(() => api(`/supplier-moves/${id}`, 'PUT', body), 'Lançamento alterado.')) S.fmEdit = null; return; }
+    if (await act(() => api(`/suppliers/${S.fornView}/moves`, 'POST', body), body.tipo === 'compra' ? 'Mercadoria a crédito lançada.' : 'Pagamento lançado.')) { $('#fmVal').value = ''; $('#fmDesc').value = ''; }
+  }
+});
+function renderForn() {
+  const L0 = S.suppliers || [], f = $('#fFind').value.trim().toLowerCase();
+  const L = L0.filter(x => !f || [x.nome, x.telefone, x.obs].some(y => (y || '').toLowerCase().includes(f)));
+  const k = (label, v, sub) => `<div class="kpi"><span class="lbl">${label}</span><span class="v">${v}</span><span class="s">${sub}</span></div>`;
+  const devU = L0.reduce((a, x) => a + Math.max(0, x.saldoUsd), 0), devB = L0.reduce((a, x) => a + Math.max(0, x.saldoBrl), 0);
+  $('#fKpis').innerHTML = k('Total a pagar', fm(devU, 'USD'), fm(devB, 'BRL')) + k('Fornecedores com saldo', L0.filter(x => x.saldoUsd > .005).length, plural(L0.length, 'cadastrado', 'cadastrados'))
+    + k('Pego a crédito', fm(L0.reduce((a, x) => a + x.compraUsd, 0), 'USD'), 'soma de todos') + k('Já pago', fm(L0.reduce((a, x) => a + x.pagoUsd, 0), 'USD'), 'em valor e em mercadoria');
+  // names already typed in purchases are suggested when registering a supplier
+  const known = new Set(L0.map(x => x.nome.toLowerCase()));
+  $('#dlForn').innerHTML = [...new Set((S.purchases || []).flatMap(p => [p.fornecedor, ...(p.itens || []).map(i => i.fornecedor)]).filter(Boolean).map(x => x.trim()))].filter(x => !known.has(x.toLowerCase())).sort().map(x => `<option value="${esc(x)}">`).join('');
+  $('#fTitle').textContent = S.fornEdit ? 'Editar fornecedor' : 'Novo fornecedor'; $('#fEditCancel').hidden = !S.fornEdit; $('#fSave').textContent = S.fornEdit ? 'Salvar alterações' : 'Cadastrar fornecedor';
+  $('#fList').innerHTML = L.length ? `<table><thead><tr><th>Fornecedor</th><th>Telefone</th><th class="r">Pego a crédito</th><th class="r">Pago</th><th class="r">Saldo</th><th>Último lançamento</th><th></th></tr></thead><tbody>${L.map(x => `<tr><td><b>${esc(x.nome)}</b>${x.obs ? `<div class="hint">${esc(x.obs)}</div>` : ''}</td><td class="num">${esc(x.telefone || '—')}</td><td class="r num">${fm(x.compraUsd, 'USD')}</td><td class="r num">${fm(x.pagoUsd, 'USD')}</td><td class="r num">${owe(x.saldoUsd, x.saldoBrl)}</td><td class="num">${x.ultimo ? fDate(x.ultimo) : '—'}</td><td class="r" style="white-space:nowrap"><button class="btn small ${S.fornView === x.id ? '' : 'primary'}" data-fview="${x.id}">${S.fornView === x.id ? 'Fechar planilha' : 'Planilha'}</button> <button class="btn small" data-fedit="${x.id}">Editar</button></td></tr>`).join('')}</tbody></table>`
+    : `<div class="empty">${L0.length ? 'Nenhum fornecedor nesta busca.' : 'Nenhum fornecedor cadastrado ainda. Cadastre acima.'}</div>`;
+  // the open sheet follows changes made on any computer, but not while something is being typed in it
+  if ($('#fDetail').contains(document.activeElement) && document.activeElement.matches('input, select')) return;
+  if (S.fornView && S.fornData && S.fornDataV !== S.v) return loadForn(S.fornView);
+  if (S.fornView && S.fornData) renderFornDetail();
+}
+function renderFornDetail() {
+  const { supplier: f, moves } = S.fornData, fs = (S.suppliers || []).find(x => x.id === f.id) || f;
+  const em = S.fmEdit && moves.find(m => m.id === S.fmEdit && !m.cancelado); if (!em) S.fmEdit = null;
+  const sel = (a, b) => a === b ? ' selected' : '';
+  // running balance in date order: what is still owed after each line
+  let ru = 0, rb = 0;
+  const rows = moves.map(m => { if (!m.cancelado) { const s = m.tipo === 'compra' ? 1 : -1; ru += s * mvUsd(m); rb += s * mvBrl(m); } return { m, ru, rb }; }).reverse();
+  const nowM = today().slice(0, 7), live = moves.filter(m => !m.cancelado);
+  const k = (label, v, sub) => `<div class="kpi"><span class="lbl">${label}</span><span class="v">${v}</span><span class="s">${sub}</span></div>`;
+  $('#fDetail').innerHTML = `
+    <div class="row between"><h2>${esc(f.nome)}</h2><div class="row" style="gap:8px"><span class="hint">${esc(f.telefone || '')}</span><button class="btn small danger" data-foff="${f.id}">Desativar fornecedor</button>${can('excluir') ? ` <button class="btn small danger" data-fdel="${f.id}" title="Apaga o fornecedor e todos os lançamentos de vez">Excluir fornecedor</button>` : ''}</div></div>
+    <div class="kpis" style="margin:12px 0">${k(fs.saldoUsd > .005 ? 'Saldo a pagar' : fs.saldoUsd < -.005 ? 'Crédito com o fornecedor' : 'Saldo', Math.abs(fs.saldoUsd) < .005 ? 'quitado' : `<span class="${fs.saldoUsd > 0 ? 'neg' : 'pos'}">${fm(Math.abs(fs.saldoUsd), 'USD')}</span>`, Math.abs(fs.saldoUsd) < .005 ? 'nada a pagar' : fm(Math.abs(fs.saldoBrl), 'BRL'))}${k('Pego a crédito', fm(fs.compraUsd, 'USD'), plural(live.filter(m => m.tipo === 'compra').length, 'lançamento', 'lançamentos'))}${k('Pago', fm(fs.pagoUsd, 'USD'), plural(live.filter(m => m.tipo !== 'compra').length, 'pagamento', 'pagamentos'))}${k('Pago neste mês', fm(live.filter(m => m.tipo !== 'compra' && String(m.data).slice(0, 7) === nowM).reduce((a, m) => a + mvUsd(m), 0), 'USD'), 'em valor e em mercadoria')}</div>
+    <h3 id="fmTitle">${em ? `Editar lançamento de ${fDate(em.data)}` : 'Novo lançamento'}</h3>
+    ${em ? `<div class="editbar">Editando um lançamento. O câmbio continua o do dia em que foi lançado (${fRate(em.cotacao)}).</div>` : ''}
+    <div class="fields fmform">
+      <label class="field"><span class="lbl">Data</span><input type="date" id="fmData" value="${em ? String(em.data).slice(0, 10) : today()}"></label>
+      <label class="field"><span class="lbl">Tipo de pagamento</span><select id="fmTipo">${Object.entries(FTIPOS).map(([v, t]) => `<option value="${v}"${sel(em?.tipo || 'compra', v)}>${t}</option>`).join('')}</select></label>
+      <label class="field"><span class="lbl">Descrição</span><input type="text" id="fmDesc" maxlength="300" placeholder="Ex.: 10 cx Dipirona, nota 123" value="${em ? esc(em.descricao || '') : ''}"></label>
+      <label class="field"><span class="lbl">Moeda</span><select id="fmCur"><option value="USD">Dólar (US$)</option><option value="BRL"${sel(em?.moeda, 'BRL')}>Real (R$)</option></select></label>
+      <label class="field"><span class="lbl">Valor</span><input type="number" id="fmVal" min="0" step="0.01" value="${em ? +em.valor : ''}"></label>
+      <div class="field end row" style="gap:6px"><button class="btn primary" id="fmAdd">${em ? 'Salvar alteração' : 'Lançar'}</button>${em ? '<button class="btn" id="fmEditCancel">Cancelar edição</button>' : ''}</div>
+    </div>
+    <h3>Planilha</h3>
+    <div class="tablewrap">${moves.length ? `<table class="fsheet"><thead><tr><th>Data</th><th>Tipo de pagamento</th><th>Descrição</th><th class="r">Valor</th><th class="r">Saldo</th><th>Lançado por</th><th></th></tr></thead><tbody>${rows.map(({ m, ru, rb }) => `<tr class="${m.cancelado ? 'cancel' : ''}"><td class="num">${fDate(m.data)}</td><td>${m.tipo === 'compra' ? `<span class="pill bad">${FTIPOS.compra}</span>` : `<span class="pill ok">${FTIPOS[m.tipo]}</span>`}</td><td>${esc(m.descricao || '—')}</td><td class="r num"><b class="${m.tipo === 'compra' ? 'neg' : 'pos'}">${m.tipo === 'compra' ? '+' : '−'} ${fm(+m.valor, m.moeda)}</b>${m.moeda === 'BRL' ? `<div class="hint">${fm(mvUsd(m), 'USD')} · ${fRate(m.cotacao)}</div>` : ''}</td><td class="r num">${m.cancelado ? '<span class="pill bad">cancelado</span>' : `${fm(ru, 'USD')}<div class="hint">${fm(rb, 'BRL')}</div>`}</td><td>${esc(m.criadoPor)}</td><td class="r" style="white-space:nowrap">${m.cancelado ? '' : `<button class="btn small" data-fmedit="${m.id}">Editar</button> <button class="btn small danger" data-fmcancel="${m.id}">Cancelar</button>`}${can('excluir') ? ` <button class="btn small danger" data-fmdel="${m.id}" title="Apaga o lançamento de vez">Excluir</button>` : ''}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td></td><td>Total</td><td></td><td></td><td class="r num">${owe(fs.saldoUsd, fs.saldoBrl)}</td><td></td><td></td></tr></tfoot></table>` : '<div class="empty">Nenhum lançamento ainda. Lance acima a mercadoria pega a crédito e os pagamentos.</div>'}</div>`;
 }
 
 /* ---------- stock per store ---------- */

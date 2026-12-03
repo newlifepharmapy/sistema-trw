@@ -82,7 +82,7 @@ async function loadUser(req, res, next) {
 }
 const auth = h(loadUser);
 // permissions: each user has a list chosen by whoever manages users; users saved before this existed get the defaults of their role
-const PERMS = ['dash', 'vendas_PY', 'vendas_SP', 'clientes', 'lucro', 'cancelar', 'excluir', 'exportar', 'produtos', 'compras', 'importacoes', 'cambio', 'usuarios'];
+const PERMS = ['dash', 'vendas_PY', 'vendas_SP', 'clientes', 'fornecedores', 'lucro', 'cancelar', 'excluir', 'exportar', 'produtos', 'compras', 'importacoes', 'cambio', 'usuarios'];
 // permanent deletion is never part of a default: a supervisor has to switch it on for the person
 function defaultPerms(papel, loja) {
   if (papel === 'supervisor') return PERMS.filter(p => p !== 'excluir');
@@ -216,6 +216,10 @@ app.get('/api/data', auth, h(async (req, res) => {
   // everyone who sells picks customers by name; the account balance only goes to those who manage customers
   const cl = await pool.query(`select c.*, b.usd, b.brl from customers c left join (${BAL}) b on b.cliente_id = c.id where c.ativo order by lower(c.nome)`);
   out.customers = cl.rows.map(r => ({ ...mapCustomer(r), ...(has(u, 'clientes') ? { saldoUsd: r2(+r.usd || 0), saldoBrl: r2(+r.brl || 0) } : {}) }));
+  if (has(u, 'fornecedores')) {
+    const sp = await pool.query(`select f.*, b.compra_usd, b.pago_usd, b.usd, b.brl, b.ultimo from suppliers f left join (${SBAL}) b on b.fornecedor_id = f.id where f.ativo order by lower(f.nome)`);
+    out.suppliers = sp.rows.map(mapSupplier);
+  }
   res.json(out);
 }));
 
@@ -498,6 +502,89 @@ app.put('/api/customer-moves/:id', auth, need('clientes'), h(async (req, res) =>
 }));
 app.delete('/api/customer-moves/:id', auth, need('excluir'), h(async (req, res) => {
   const r = await pool.query('delete from customer_moves where id=$1', [+req.params.id]);
+  if (!r.rowCount) bad('Lançamento não encontrado.');
+  bump(); res.json({ ok: true });
+}));
+
+// ---------- negócios / fornecedores ----------
+// goods taken on credit raise what we owe; payments in PIX, USDT, cash or goods lower it. Each move keeps the rate of its day.
+const SUP_TIPOS = ['compra', 'pix', 'usdt', 'efetivo', 'mercadoria'];
+const SBAL = `select fornecedor_id,
+  sum(case when tipo='compra' then 1 else 0 end * case when moeda='USD' then valor else valor / nullif(cotacao,0) end) compra_usd,
+  sum(case when tipo='compra' then 0 else 1 end * case when moeda='USD' then valor else valor / nullif(cotacao,0) end) pago_usd,
+  sum(case when tipo='compra' then 1 else -1 end * case when moeda='USD' then valor else valor / nullif(cotacao,0) end) usd,
+  sum(case when tipo='compra' then 1 else -1 end * case when moeda='BRL' then valor else valor * cotacao end) brl,
+  max(data) ultimo from supplier_moves where not cancelado group by fornecedor_id`;
+const mapSupplier = r => ({ id: r.id, nome: r.nome, telefone: r.telefone, obs: r.obs, ativo: r.ativo,
+  compraUsd: r2(+r.compra_usd || 0), pagoUsd: r2(+r.pago_usd || 0), saldoUsd: r2(+r.usd || 0), saldoBrl: r2(+r.brl || 0), ultimo: r.ultimo || null });
+function supplierBody(b) {
+  const nome = str(b.nome, 120); if (!nome) bad('Informe o nome do fornecedor.');
+  return [nome, str(b.telefone, 40), str(b.obs, 500)];
+}
+async function supplierNameFree(nome, id = 0) {
+  const { rows } = await pool.query('select 1 from suppliers where ativo and lower(nome)=lower($1) and id<>$2', [nome, id]);
+  if (rows.length) bad('Já existe um fornecedor com este nome.');
+}
+function supplierMove(b) {
+  const tipo = SUP_TIPOS.includes(b.tipo) ? b.tipo : bad('Escolha o tipo do lançamento.');
+  const moeda = MOEDAS.includes(b.moeda) ? b.moeda : bad('Moeda inválida.');
+  const valor = r2(num(b.valor)); if (!(valor > 0)) bad('Informe o valor.');
+  return { tipo, moeda, valor, descricao: str(b.descricao, 300), data: isDate(b.data) ? b.data : null };
+}
+app.post('/api/suppliers', auth, need('fornecedores'), h(async (req, res) => {
+  const v = supplierBody(req.body); await supplierNameFree(v[0]);
+  const { rows } = await pool.query('insert into suppliers (nome,telefone,obs,criado_em,criado_por) values ($1,$2,$3,$4,$5) returning *', [...v, Date.now(), req.user.nome]);
+  bump(); res.json({ ok: true, supplier: mapSupplier(rows[0]) });
+}));
+app.put('/api/suppliers/:id', auth, need('fornecedores'), h(async (req, res) => {
+  const v = supplierBody(req.body), id = +req.params.id; await supplierNameFree(v[0], id);
+  const r = await pool.query('update suppliers set nome=$1,telefone=$2,obs=$3 where id=$4 and ativo', [...v, id]);
+  if (!r.rowCount) bad('Fornecedor não encontrado.');
+  bump(); res.json({ ok: true });
+}));
+// deactivating keeps the account in the database; deleting for good needs the "excluir" permission
+app.delete('/api/suppliers/:id', auth, need('fornecedores'), h(async (req, res) => {
+  await pool.query('update suppliers set ativo=false where id=$1', [+req.params.id]);
+  bump(); res.json({ ok: true });
+}));
+app.delete('/api/suppliers/:id/definitivo', auth, need('excluir'), h(async (req, res) => {
+  const r = await pool.query('delete from suppliers where id=$1', [+req.params.id]);
+  if (!r.rowCount) bad('Fornecedor não encontrado.');
+  bump(); res.json({ ok: true });
+}));
+app.get('/api/suppliers/:id', auth, need('fornecedores'), h(async (req, res) => {
+  const id = +req.params.id;
+  const [f, mv] = await Promise.all([
+    pool.query('select * from suppliers where id=$1', [id]),
+    pool.query('select * from supplier_moves where fornecedor_id=$1 order by data, ts', [id]),
+  ]);
+  if (!f.rows[0]) bad('Fornecedor não encontrado.');
+  res.json({ supplier: mapSupplier(f.rows[0]),
+    moves: mv.rows.map(m => ({ id: m.id, data: m.data, ts: +m.ts, tipo: m.tipo, moeda: m.moeda, valor: +m.valor, cotacao: +m.cotacao, descricao: m.descricao, criadoPor: m.criado_por, cancelado: m.cancelado, canceladoPor: m.cancelado_por })) });
+}));
+app.post('/api/suppliers/:id/moves', auth, need('fornecedores'), h(async (req, res) => {
+  const m = supplierMove(req.body), id = +req.params.id;
+  const { rows } = await pool.query('select id from suppliers where id=$1 and ativo', [id]); if (!rows[0]) bad('Fornecedor não encontrado.');
+  const rate = await currentRate(); if (!rate) bad('Defina a cotação do dólar antes.');
+  await pool.query('insert into supplier_moves (fornecedor_id,data,ts,tipo,moeda,valor,cotacao,descricao,criado_por) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+    [id, m.data || todayStr(), Date.now(), m.tipo, m.moeda, m.valor, rate, m.descricao, req.user.nome]);
+  bump(); res.json({ ok: true });
+}));
+// editing keeps the move's own rate, so its converted value stays the one of the day it was made
+app.put('/api/supplier-moves/:id', auth, need('fornecedores'), h(async (req, res) => {
+  const m = supplierMove(req.body);
+  const r = await pool.query('update supplier_moves set tipo=$1, moeda=$2, valor=$3, descricao=$4, data=coalesce($5, data) where id=$6 and not cancelado',
+    [m.tipo, m.moeda, m.valor, m.descricao, m.data, +req.params.id]);
+  if (!r.rowCount) bad('Lançamento não encontrado ou cancelado.');
+  bump(); res.json({ ok: true });
+}));
+app.post('/api/supplier-moves/:id/cancel', auth, need('fornecedores'), h(async (req, res) => {
+  const r = await pool.query('update supplier_moves set cancelado=true, cancelado_por=$1, cancelado_em=$2 where id=$3 and not cancelado', [req.user.nome, Date.now(), +req.params.id]);
+  if (!r.rowCount) bad('Lançamento não encontrado ou já cancelado.');
+  bump(); res.json({ ok: true });
+}));
+app.delete('/api/supplier-moves/:id', auth, need('excluir'), h(async (req, res) => {
+  const r = await pool.query('delete from supplier_moves where id=$1', [+req.params.id]);
   if (!r.rowCount) bad('Lançamento não encontrado.');
   bump(); res.json({ ok: true });
 }));

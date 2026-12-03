@@ -238,6 +238,32 @@ alter table quotes add column if not exists contato text not null default '';
 -- categories shown as tabs in the online shop; each product belongs to at most one
 create table if not exists shop_categories (id serial primary key, nome text not null, ordem int not null default 0, ativo boolean not null default true);
 alter table products add column if not exists categoria_id int references shop_categories(id) on delete set null;
+-- suppliers we take goods from on credit, and their account: goods taken on credit (we owe) and payments in money or goods
+create table if not exists suppliers (
+  id serial primary key,
+  nome text not null,
+  telefone text not null default '',
+  obs text not null default '',
+  ativo boolean not null default true,
+  criado_em bigint not null,
+  criado_por text not null default ''
+);
+create table if not exists supplier_moves (
+  id serial primary key,
+  fornecedor_id int not null references suppliers(id) on delete cascade,
+  data date not null,
+  ts bigint not null,
+  tipo text not null check (tipo in ('compra','pix','usdt','efetivo','mercadoria')),
+  moeda text not null check (moeda in ('USD','BRL')),
+  valor numeric not null,
+  cotacao numeric not null,
+  descricao text not null default '',
+  criado_por text not null,
+  cancelado boolean not null default false,
+  cancelado_por text,
+  cancelado_em bigint
+);
+create index if not exists supplier_moves_forn_idx on supplier_moves (fornecedor_id, data, ts);
 -- one-time data changes already applied
 create table if not exists migrations (name text primary key, ts bigint not null);
 `;
@@ -259,6 +285,11 @@ async function migrate() {
   if (!(await pool.query(`select 1 from migrations where name='clientes'`)).rows.length) {
     await pool.query(`update users set permissoes = permissoes || '["clientes"]'::jsonb where papel='supervisor' and jsonb_typeof(permissoes)='array' and not permissoes ? 'clientes'`);
     await pool.query(`insert into migrations (name, ts) values ('clientes', $1) on conflict do nothing`, [Date.now()]);
+  }
+  // supervisors already saved with their own list get the suppliers tab
+  if (!(await pool.query(`select 1 from migrations where name='fornecedores'`)).rows.length) {
+    await pool.query(`update users set permissoes = permissoes || '["fornecedores"]'::jsonb where papel='supervisor' and jsonb_typeof(permissoes)='array' and not permissoes ? 'fornecedores'`);
+    await pool.query(`insert into migrations (name, ts) values ('fornecedores', $1) on conflict do nothing`, [Date.now()]);
   }
   // the shop starts with one category per product group already in use, and each product in its group's category
   if (!(await pool.query(`select 1 from migrations where name='shop_categorias'`)).rows.length) {

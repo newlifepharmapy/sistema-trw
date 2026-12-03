@@ -259,6 +259,8 @@ tr.grp-row td{background:var(--surface-2);border-top:2px solid var(--line-2);pad
 .warnline{color:var(--warn);font-weight:600}
 td input.prin{width:110px;text-align:right;padding:4px 8px;font-family:var(--f-num)}
 .mvform{grid-template-columns:1.6fr 1fr 1fr 1fr 2fr auto;align-items:end}
+.fmform{grid-template-columns:1fr 1.6fr 2.2fr 1fr 1fr auto;align-items:end}
+@media (max-width:900px){.fmform{grid-template-columns:1fr 1fr}.fmform .field:nth-child(3),.fmform .field:last-child{grid-column:1/-1}}
 @media (max-width:640px){.mvform{grid-template-columns:1fr 1fr}}
 #cDetail h3{margin:18px 0 8px;font-size:1rem}
 .editbar{background:var(--warn-soft);border-radius:8px;padding:8px 10px;gap:8px}

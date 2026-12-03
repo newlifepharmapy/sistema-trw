@@ -75,6 +75,7 @@
       </div>
       <div class="nav-g"><span>Administração</span>
         <button data-tab="fx"><i class="ic">$</i>Câmbio</button>
+        <button data-tab="forn"><i class="ic">⇆</i>Negócios / Fornecedores</button>
         <button data-tab="users"><i class="ic">☺</i>Usuários</button>
         <button data-tab="nota"><i class="ic">⎙</i>Impressão da nota</button>
         <button data-tab="bot"><i class="ic">✆</i>Bot WhatsApp</button>
@@ -157,6 +158,26 @@
           <div class="tablewrap" id="cList"></div>
         </div>
         <div class="card" id="cDetail" hidden></div>
+      </section>
+
+      <!-- SUPPLIERS: goods taken on credit and payments, one simple sheet per supplier -->
+      <section class="pane" id="pane-forn" hidden>
+        <div class="kpis" id="fKpis"></div>
+        <div class="card">
+          <div class="row between"><h2 id="fTitle">Novo fornecedor</h2><button class="btn small" id="fEditCancel" hidden>Cancelar edição</button></div>
+          <div class="fields">
+            <label class="field"><span class="lbl">Nome</span><input type="text" id="fNome" maxlength="120" autocomplete="off" list="dlForn"></label>
+            <label class="field"><span class="lbl">Telefone</span><input type="tel" id="fTel" maxlength="40"></label>
+            <label class="field span2"><span class="lbl">Observação</span><input type="text" id="fObs" maxlength="500"></label>
+            <div class="field end"><button class="btn primary" id="fSave">Cadastrar fornecedor</button></div>
+          </div>
+          <datalist id="dlForn"></datalist>
+        </div>
+        <div class="card">
+          <div class="row between"><h2>Fornecedores</h2><input type="search" id="fFind" placeholder="Buscar fornecedor" style="max-width:320px"></div>
+          <div class="tablewrap" id="fList"></div>
+        </div>
+        <div class="card" id="fDetail" hidden></div>
       </section>
 
       <!-- STOCK -->
