@@ -5,7 +5,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOJAS = { PY: { nome: 'Paraguay', cur: 'USD' }, SP: { nome: 'São Paulo', cur: 'BRL' } };
 const PAYS = ['PIX / Transf.', 'USDT', 'EFETIVO'];
-const TITLES = { dash: 'Dashboard', PY: 'Vendas Paraguay', SP: 'Vendas São Paulo', orc: 'Orçamentos', hist: 'Histórico de vendas', cli: 'Clientes', forn: 'Negócios / Fornecedores', tab: 'Tabela WhatsApp', stock: 'Estoque total', stPY: 'Estoque Paraguay', stSP: 'Estoque São Paulo', prod: 'Produtos', buy: 'Compras e entradas', trf: 'Transferência PY → SP', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', shop: 'Loja online' };
+const TITLES = { dash: 'Dashboard', PY: 'Vendas Paraguay', SP: 'Vendas São Paulo', orc: 'Orçamentos', hist: 'Histórico de vendas', cli: 'Clientes', forn: 'Negócios / Fornecedores', tab: 'Tabela WhatsApp', stock: 'Estoque total', stPY: 'Estoque Paraguay', stSP: 'Estoque São Paulo', prod: 'Produtos', buy: 'Compras e entradas', trf: 'Transferência PY → SP', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', bped: 'Pedidos WhatsApp', shop: 'Loja online' };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 const S = { v: null, rate: null, settings: null, historico: [], users: [], products: [], sales: [], purchases: [], imports: [], transfers: [], trfItems: [], quotes: [], orcItems: [], me: null, tab: null,
@@ -67,7 +67,7 @@ const PERMS = [
 const PRESET = { supervisor: PERMS.map(p => p[0]).filter(p => p !== 'excluir'), vendedor: ['vendas_PY'] };
 const can = p => !!(S.me && (S.me.permissoes || []).includes(p));
 const canStore = l => can('vendas_' + l);
-const TAB_PERM = { cli: 'clientes', forn: 'fornecedores', dash: 'dash', PY: 'vendas_PY', SP: 'vendas_SP', buy: 'compras', trf: 'compras', imp: 'importacoes', fx: 'cambio', users: 'usuarios', nota: 'usuarios', bot: 'usuarios', shop: 'usuarios' };
+const TAB_PERM = { cli: 'clientes', forn: 'fornecedores', dash: 'dash', PY: 'vendas_PY', SP: 'vendas_SP', buy: 'compras', trf: 'compras', imp: 'importacoes', fx: 'cambio', users: 'usuarios', nota: 'usuarios', bot: 'usuarios', bped: 'usuarios', shop: 'usuarios' };
 const stockOf = (p, l) => +(p.estoque?.[l] ?? 0);
 // SP units carry the freight paid to bring them, so their cost can be higher than in PY
 const costOf = (p, l) => +(l === 'SP' && p.custoSp != null ? p.custoSp : p.custo) || 0;
@@ -253,7 +253,7 @@ function refresh() {
   $('#rateWhen').textContent = at ? (isToday ? 'hoje ' + fTime(at) : 'em ' + new Date(+at).toLocaleDateString('pt-BR')) : '';
   $('#rateWhen').className = 'when' + (at && !isToday ? ' pill warn' : '');
   $('#noRate').hidden = !!S.rate;
-  ({ dash: renderDash, PY: () => renderSaleData('PY'), SP: () => renderSaleData('SP'), orc: renderOrc, hist: renderHist, cli: renderCli, forn: renderForn, tab: renderTab, buy: renderBuy, trf: renderTrf, imp: renderImp, prod: renderProd, stock: renderStock, stPY: () => renderStore('PY'), stSP: () => renderStore('SP'), fx: renderFx, users: renderUsers, nota: renderNota, bot: renderBot, shop: renderShop })[S.tab]?.();
+  ({ dash: renderDash, PY: () => renderSaleData('PY'), SP: () => renderSaleData('SP'), orc: renderOrc, hist: renderHist, cli: renderCli, forn: renderForn, tab: renderTab, buy: renderBuy, trf: renderTrf, imp: renderImp, prod: renderProd, stock: renderStock, stPY: () => renderStore('PY'), stSP: () => renderStore('SP'), fx: renderFx, users: renderUsers, nota: renderNota, bot: renderBot, bped: renderBped, shop: renderShop })[S.tab]?.();
 }
 
 /* ---------- sale panes ---------- */
@@ -1684,6 +1684,68 @@ $('#botSave').onclick = async () => {
   if (await act(() => api('/bot/config', 'POST', body), 'Configuração do bot salva.')) { botDirty = false; loadBot(); }
 };
 $('#botTest').onclick = () => act(() => api('/bot/testar', 'POST', {}), 'Câmbio enviado no grupo.');
+
+/* ---------- orders from WhatsApp ("/pedido ...") ---------- */
+let bpD = null, bpDirty = false, bpV = null, bpT = 0, bpNoteId = null;
+async function loadBped() {
+  try { bpD = await api('/bot/pedidos'); bpV = S.v; } catch (e) { return; }
+  paintBped();
+}
+function renderBped() {
+  if (!bpD || bpV !== S.v) loadBped(); else paintBped();
+  if (!$('#bpOut').value) bpPreview();
+}
+const fmd = (v, c) => fm(+v || 0, c);
+function paintBped() {
+  const c = bpD.config || {}, L0 = bpD.pedidos, ok = L0.filter(p => !p.cancelado);
+  const mon = today().slice(0, 7), inMon = ok.filter(p => new Date(p.ts).toLocaleDateString('sv-SE').slice(0, 7) === mon);
+  const k = (label, v, sub) => `<div class="kpi"><span class="lbl">${label}</span><span class="v">${v}</span><span class="s">${sub}</span></div>`;
+  $('#bpKpis').innerHTML = k('Pedidos no mês', inMon.length, `${ok.length} no total`)
+    + k('Total do mês', fmd(inMon.reduce((a, p) => a + p.totalUsd, 0), 'USD'), fmd(inMon.reduce((a, p) => a + p.totalBrl, 0), 'BRL'))
+    + k('Peças no mês', inMon.reduce((a, p) => a + p.itens.reduce((x, i) => x + +i.qtd, 0), 0).toLocaleString('pt-BR'), 'somando todos os itens')
+    + k('Último pedido', ok[0] ? fDate(new Date(ok[0].ts).toLocaleDateString('sv-SE')) : '—', ok[0] ? esc(ok[0].cliente || ok[0].autorNome || ok[0].chatNome || '') : 'nenhum ainda');
+  $('#bpState').textContent = c.ativo === false ? 'Desligado' : 'Ligado'; $('#bpState').className = 'pill ' + (c.ativo === false ? 'bad' : 'ok');
+  if (!bpDirty) {
+    $('#bpTitulo').value = c.titulo || ''; $('#bpRodape').value = c.rodape || ''; $('#bpOn').checked = c.ativo !== false;
+    const sel = new Set(c.grupos || []), gs = [...(bpD.grupos || [])];
+    for (const g of sel) if (!gs.some(x => x.id === g)) gs.push({ id: g, nome: g });
+    $('#bpGroups').innerHTML = gs.length ? gs.map(g => `<label class="check"><input type="checkbox" value="${esc(g.id)}"${sel.has(g.id) ? ' checked' : ''}> ${esc(g.nome)}</label>`).join('')
+      : '<p class="hint">Conecte o WhatsApp em Bot WhatsApp para ver os grupos.</p>';
+  }
+  const f = $('#bpFind').value.trim().toLowerCase();
+  const L = L0.filter(p => !f || [p.cliente, p.chatNome, p.autorNome, p.autor, ...p.itens.map(i => i.produto || i.nome)].some(x => (x || '').toLowerCase().includes(f)));
+  $('#bpList').innerHTML = L.length ? `<table><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Grupo / conversa</th><th>Itens</th><th class="r">Total</th><th>Pedido por</th><th></th></tr></thead><tbody>${L.map(p => {
+    const brl = p.itens.length && p.itens.every(i => i.moeda === 'BRL');
+    return `<tr class="${p.cancelado ? 'cancel' : ''}"><td class="num">${String(p.id).padStart(6, '0')}</td><td class="num">${new Date(p.ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(p.cliente || '—')}</td><td>${esc(p.chatNome || '—')}</td>
+      <td><div class="itlist">${p.itens.map(i => `<div class="it"><div><span class="num">${(+i.qtd).toLocaleString('pt-BR')}×</span> ${esc(i.produto || i.nome)} <span class="hint">${fmd(i.preco, i.moeda)}</span><span class="itv num">${fmd(i.total, i.moeda)}</span></div></div>`).join('')}</div></td>
+      <td class="r num"><b>${brl ? fmd(p.totalBrl, 'BRL') : fmd(p.totalUsd, 'USD')}</b><div class="hint">${brl ? fmd(p.totalUsd, 'USD') : fmd(p.totalBrl, 'BRL')}</div>${p.cotacao ? `<div class="hint">câmbio ${fRate(p.cotacao)}</div>` : ''}</td>
+      <td>${esc(p.autorNome || (p.autor ? '+' + p.autor : '—'))}</td>
+      <td class="r" style="white-space:nowrap"><button class="btn small" data-bpnote="${p.id}">${bpNoteId === p.id ? 'Fechar nota' : 'Ver nota'}</button>${p.cancelado ? ' <span class="pill bad">cancelado</span>' : ` <button class="btn small danger" data-bpcancel="${p.id}">Cancelar</button>`}${can('excluir') ? ` <button class="btn small danger" data-bpdel="${p.id}" title="Apaga o pedido de vez">Excluir</button>` : ''}</td></tr>`;
+  }).join('')}</tbody></table>`
+    : `<div class="empty">${L0.length ? 'Nenhum pedido nesta busca.' : 'Nenhum pedido recebido ainda. Mande /pedido num grupo com o bot.'}</div>`;
+}
+async function bpPreview() {
+  try { $('#bpOut').value = (await api('/bot/pedidos/previa', 'POST', { texto: $('#bpIn').value })).texto; } catch (e) {}
+}
+$('#bpIn').addEventListener('input', () => { clearTimeout(bpT); bpT = setTimeout(bpPreview, 350); });
+$('#bpFind').oninput = () => bpD && paintBped();
+['bpTitulo', 'bpRodape', 'bpOn'].forEach(id => $('#' + id).addEventListener('input', () => { bpDirty = true; }));
+$('#bpGroups').addEventListener('change', () => { bpDirty = true; });
+$('#bpSave').onclick = async () => {
+  const body = { ativo: $('#bpOn').checked, titulo: $('#bpTitulo').value, rodape: $('#bpRodape').value, grupos: [...document.querySelectorAll('#bpGroups input:checked')].map(i => i.value) };
+  if (await act(() => api('/bot/pedidos/config', 'POST', body), 'Configuração dos pedidos salva.')) { bpDirty = false; await loadBped(); bpPreview(); }
+};
+document.addEventListener('click', async e => {
+  const n = e.target.closest('[data-bpnote]');
+  if (n) {
+    const id = +n.dataset.bpnote;
+    if (bpNoteId === id) { bpNoteId = null; $('#bpNote').hidden = true; paintBped(); return; }
+    try { $('#bpNote').value = (await api(`/bot/pedidos/${id}/nota`)).texto; bpNoteId = id; $('#bpNote').hidden = false; paintBped(); $('#bpNote').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    catch (x) { if (!x.handled) toast(x.message, true); }
+  }
+  const c = e.target.closest('[data-bpcancel]'); if (c) { if (!armed(c, 'Confirmar', 'Cancelar')) return; c.disabled = true; await act(() => api(`/bot/pedidos/${c.dataset.bpcancel}/cancel`, 'POST', {}), 'Pedido cancelado.'); }
+  const d = e.target.closest('[data-bpdel]'); if (d) { if (!armed(d, 'Apagar de vez?', 'Excluir')) return; d.disabled = true; await act(() => api(`/bot/pedidos/${d.dataset.bpdel}`, 'DELETE', {}), 'Pedido excluído.'); }
+});
 
 (async () => {
   try {

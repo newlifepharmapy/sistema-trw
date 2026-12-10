@@ -79,6 +79,7 @@
         <button data-tab="users"><i class="ic">☺</i>Usuários</button>
         <button data-tab="nota"><i class="ic">⎙</i>Impressão da nota</button>
         <button data-tab="bot"><i class="ic">✆</i>Bot WhatsApp</button>
+        <button data-tab="bped"><i class="ic">🧾</i>Pedidos WhatsApp</button>
         <button data-tab="shop"><i class="ic">◈</i>Loja online</button>
       </div>
     </nav>
@@ -528,6 +529,34 @@
             <div><b>Câmbio</b><textarea class="wa-text bot-prev" id="botPrevFx" readonly></textarea></div>
             <div><div class="row between"><b>Tabela</b><select id="botPrevLoja" class="gm-sel"><option value="SP">tabela sp</option><option value="PY">tabela py</option></select></div><textarea class="wa-text bot-prev" id="botPrevTab" readonly></textarea></div>
           </div>
+        </div>
+      </section>
+
+      <!-- ORDERS FROM WHATSAPP: "/pedido 10pcs tg $78, ..." in a group becomes an order note -->
+      <section class="pane" id="pane-bped" hidden>
+        <div class="kpis" id="bpKpis"></div>
+        <div class="card">
+          <div class="row between"><h2>Como funciona</h2><span class="pill" id="bpState">—</span></div>
+          <p class="hint">Em um grupo onde está o número do bot, escreva <b>/pedido</b> e os itens separados por vírgula ou um por linha, com quantidade, produto e preço. O bot responde no grupo com a nota de pedido numerada, o total de cada item e o total em dólar e em reais pelo câmbio do momento. Para pôr o cliente: <b>/pedido Maria: 10 tg $78, …</b>. <b>$</b> ou <b>US$</b> é dólar e <b>R$</b> é reais. Se o nome for igual ao código ou ao nome de um produto cadastrado, entra o nome do cadastro, e sem preço digitado vale o preço do cadastro.</p>
+          <div class="fields">
+            <label class="field"><span class="lbl">Título no topo da nota (opcional)</span><input type="text" id="bpTitulo" maxlength="80" placeholder="Ex.: New Life Pharma"></label>
+            <label class="field span2"><span class="lbl">Texto no fim da nota (opcional)</span><input type="text" id="bpRodape" maxlength="300" placeholder="Ex.: Pagamento via PIX, USDT ou efetivo"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="bpOn"> Responder ao comando /pedido</label>
+          <div><span class="lbl">Grupos onde o bot responde</span><p class="hint" style="margin:4px 0 8px">Sem nenhum marcado, ele responde em todos os grupos em que está e nas conversas diretas.</p><div class="bp-groups" id="bpGroups"></div></div>
+          <div class="row actions"><button class="btn primary" id="bpSave">Salvar</button></div>
+        </div>
+        <div class="card">
+          <h2>Testar um pedido</h2>
+          <div class="grid2">
+            <div><textarea class="wa-text bot-prev" id="bpIn" placeholder="/pedido 10pcs tg $78, 20 pcs lipoless 4x $57">/pedido 10pcs tg $78, 20 pcs lipoless 4x $57, 50pcs tirzec 4x $69</textarea><p class="hint">A prévia não salva nada nem envia no WhatsApp.</p></div>
+            <div><div class="row between"><b>Nota que o bot responde</b><button class="btn small" data-copy="bpOut">Copiar</button></div><textarea class="wa-text bot-prev" id="bpOut" readonly></textarea></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row between"><h2>Pedidos recebidos</h2><input type="search" id="bpFind" placeholder="Buscar por cliente, grupo, quem pediu ou produto" style="max-width:340px"></div>
+          <div class="tablewrap" id="bpList"></div>
+          <textarea class="wa-text bot-prev" id="bpNote" readonly hidden></textarea>
         </div>
       </section>
 

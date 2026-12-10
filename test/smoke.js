@@ -374,6 +374,18 @@ function client() {
   fs = (await adm('/api/data')).data.suppliers.find(x => x.id === fo.id);
   assert(fs.saldoUsd === 730 && fs.compraUsd === 1050, 'débito aumenta e crédito diminui o saldo com o fornecedor');
   assert((await adm(`/api/suppliers/${fo.id}`, 'DELETE', {})).status === 200 && !(await adm('/api/data')).data.suppliers.some(x => x.id === fo.id), 'fornecedor desativado sai da lista');
+  // pedidos pelo WhatsApp
+  await adm('/api/cotacao', 'POST', { valor: 5.5 });
+  assert((await vend('/api/bot/pedidos/previa', 'POST', { texto: '/pedido 1 x $1' })).status === 403, 'prévia de pedido exige permissão');
+  let bpv = (await adm('/api/bot/pedidos/previa', 'POST', { texto: '/pedido 10pcs tg $78, 20 pcs lipoless 4x $57, 50pcs tirzec 4x $69' })).data.texto;
+  assert(bpv.includes('US$ 780,00') && bpv.includes('US$ 1.140,00') && bpv.includes('US$ 3.450,00') && bpv.includes('TOTAL: US$ 5.370,00') && bpv.includes('R$ 29.535,00') && bpv.includes('80 peças'), 'pedido calcula cada item, o total em dólar e em reais');
+  bpv = (await adm('/api/bot/pedidos/previa', 'POST', { texto: '/pedido Maria: 10 tg $78,50\n2 abc, xyz' })).data.texto;
+  assert(bpv.includes('Cliente: *Maria*') && bpv.includes('US$ 785,00') && bpv.includes('falta o preço') && bpv.includes('não entendi'), 'cliente, preço com vírgula e linhas sem preço avisadas');
+  assert((await adm('/api/bot/pedidos/previa', 'POST', { texto: '/pedido' })).data.texto.includes('Como fazer um pedido'), 'só /pedido mostra a ajuda');
+  const bpc = await adm('/api/bot/pedidos/config', 'POST', { ativo: true, titulo: 'New Life', grupos: ['123-456@g.us', 'lixo'] });
+  assert(bpc.status === 200 && bpc.data.config.grupos.length === 1, 'configuração dos pedidos salva só grupos válidos');
+  assert((await adm('/api/bot/pedidos/previa', 'POST', { texto: '/pedido 1 tg $1' })).data.texto.startsWith('*NEW LIFE*'), 'título no topo da nota');
+  assert(Array.isArray((await adm('/api/bot/pedidos')).data.pedidos), 'lista de pedidos');
   await adm('/api/loja/config', 'POST', { ativo: true });
   console.log('\nTodos os testes passaram.');
 })().catch(e => { console.error(e); process.exit(1); });

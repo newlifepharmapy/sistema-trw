@@ -1,8 +1,9 @@
 // WhatsApp bot: links the store's own WhatsApp number (QR code, like WhatsApp Web), posts the
-// exchange rate to one group on a fixed interval and answers "tabela sp" / "tabela py".
+// exchange rate to one group on a fixed interval, answers "tabela sp" / "tabela py" and turns "/pedido ..." into an order note.
 const QRCode = require('qrcode');
 const pino = require('pino');
 const { pool } = require('./db');
+const pedidos = require('./pedidos');
 
 const TZ = () => process.env.TZ_LOJA || 'America/Asuncion';
 const nNum = (v, d = 2) => (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -145,6 +146,11 @@ async function connect() {
     }
   });
   s.ev.on('messages.upsert', async ({ messages, type }) => {
+    for (const m of messages) {
+      // "/pedido" also when typed on the bot's own phone (those can come as "append"), but never old history
+      const fresh = type === 'notify' || (m.key.fromMe && Date.now() / 1000 - (+m.messageTimestamp || 0) < 90);
+      if (fresh && pedidos.isCommand(textOf(m))) { orderReply(s, m).catch(e => console.error('Bot WhatsApp: falha no pedido:', e.message)); continue; }
+    }
     if (type !== 'notify') return;
     for (const m of messages) {
       const jid = m.key.remoteJid || '', loja = command(textOf(m));
@@ -155,6 +161,22 @@ async function connect() {
       catch (e) { console.error('Bot WhatsApp: falha ao enviar tabela:', e.message); }
     }
   });
+}
+// "/pedido ..." in a chat: the note goes back quoting the message. Groups can be limited in the "Pedidos WhatsApp" tab.
+const seen = new Set();
+async function orderReply(s, m) {
+  const id = m.key.id; if (!id || seen.has(id)) return;
+  seen.add(id); if (seen.size > 500) seen.delete(seen.values().next().value);
+  const jid = m.key.remoteJid || '';
+  if (!jid || jid === 'status@broadcast') return;
+  const c = (await config()).pedidos || {};
+  if (c.ativo === false) return;
+  if (jid.endsWith('@g.us') && Array.isArray(c.grupos) && c.grupos.length && !c.grupos.includes(jid)) return;
+  const autor = m.key.participant || (m.key.fromMe ? (s.user?.id || '') : jid);
+  const chatNome = jid.endsWith('@g.us') ? (st.grupos.find(g => g.id === jid)?.nome || '') : (m.pushName || jid.split('@')[0]);
+  const text = await pedidos.fromChat({ text: textOf(m), chat: jid, chatNome, autor: autor.split('@')[0].split(':')[0], autorNome: m.pushName || '' }, c);
+  await s.sendMessage(jid, { text }, { quoted: m });
+  onChange();
 }
 async function loadGroups() {
   if (!sock || st.status !== 'conectado') return st.grupos;
@@ -195,6 +217,7 @@ async function start(changed) {
   onChange = changed || onChange;
   await pool.query('create table if not exists bot_auth (k text primary key, v text not null)');
   await pool.query(`alter table settings add column if not exists bot jsonb not null default '{}'::jsonb`);
+  await pedidos.migrate();
   if (process.env.WHATSAPP_BOT === 'off') return;
   if (await hasLogin()) connect().catch(e => { st.erro = e.message; console.error('Bot WhatsApp:', e.message); });
   setInterval(() => tick().catch(e => console.error('Bot WhatsApp: falha ao enviar câmbio:', e.message)), 30000);

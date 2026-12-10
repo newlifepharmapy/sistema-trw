@@ -426,3 +426,10 @@ select.small{padding:5px 8px;font-size:.84rem;width:auto}
 .ptr.busy{opacity:1;transform:translate(-50%,64px)!important;transition:transform .15s}
 @media (pointer:coarse){html,body{overscroll-behavior-y:contain}}
 @media (max-width:640px){.reload-btn{padding:6px 9px;margin-left:auto;flex:none}.topbar h1{margin-right:0;flex:1}}
+
+/* orders from WhatsApp: groups where /pedido is answered */
+.bp-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 14px}
+.bp-groups .check{padding-bottom:6px}
+#bpOut,#bpIn{min-height:440px}
+#bpNote{min-height:460px;margin-top:12px}
+@media (max-width:640px){#bpIn{min-height:150px}}
