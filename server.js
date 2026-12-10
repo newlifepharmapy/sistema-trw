@@ -1105,7 +1105,7 @@ async function seedAdmin() {
 }
 
 migrate().then(seedAdmin).then(sessionSecret).then(initSession).then(() => {
-  app.listen(PORT, () => console.log(`GOAT - Gestão Comercial rodando na porta ${PORT}`));
+  app.listen(PORT, () => console.log(`GOAT - Global Operations & Advanced Trade rodando na porta ${PORT}`));
   bot.start(bump).catch(e => console.error('Bot WhatsApp não iniciou:', e.message));
   if (process.env.COTACAO_AUTO !== 'off') { autoRate(); setInterval(() => autoRate().catch(e => console.error(e)), 5 * 60 * 1000); }
 }).catch(e => { console.error('Falha ao iniciar:', e); process.exit(1); });
