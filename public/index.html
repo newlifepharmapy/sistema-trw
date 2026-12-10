@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TRW · Gestão Comercial</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d2b45'/%3E%3Ctext x='16' y='21' font-family='Arial' font-weight='700' font-size='12' fill='%23fff' text-anchor='middle'%3ETRW%3C/text%3E%3C/svg%3E">
+<title>GOAT - Gestão Comercial</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d2b45'/%3E%3Ctext x='16' y='21' font-family='Arial' font-weight='700' font-size='10' fill='%23fff' text-anchor='middle'%3EGOAT%3C/text%3E%3C/svg%3E">
 <!-- installable on the phone home screen (iPhone: Compartilhar > Adicionar à Tela de Início) -->
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="TRW">
+<meta name="apple-mobile-web-app-title" content="GOAT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#0d2b45">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,8 +32,8 @@
 <!-- FIRST-RUN SETUP -->
 <div class="login-screen" id="setup" hidden>
   <div class="login-side">
-    <div class="logo-lg"><span class="mark">TRW</span></div>
-    <h1>Bem-vindo ao<br>Sistema TRW</h1>
+    <div class="logo-lg"><span class="mark">GOAT</span></div>
+    <h1>Bem-vindo ao<br>GOAT - Gestão Comercial</h1>
     <p>Este é o primeiro acesso. Crie agora a conta do supervisor principal. Depois disso esta tela deixa de existir e todos entram com usuário e senha.</p>
   </div>
   <form class="login-card" id="setupForm" autocomplete="off">
@@ -51,7 +51,7 @@
 <!-- APP -->
 <div class="app" id="app" hidden>
   <aside class="side" id="side">
-    <div class="side-brand"><span class="mark">TRW</span><div><b>Gestão Comercial</b><small>Paraguay · Brasil</small></div></div>
+    <div class="side-brand"><span class="mark">GOAT</span><div><b>GOAT - Gestão Comercial</b><small>Paraguay · Brasil</small></div></div>
     <nav class="nav" id="nav">
       <div class="nav-g"><span>Visão geral</span>
         <button data-tab="dash"><i class="ic">▦</i>Dashboard</button>
@@ -543,6 +543,11 @@
             <label class="field span2"><span class="lbl">Texto no fim da nota (opcional)</span><input type="text" id="bpRodape" maxlength="300" placeholder="Ex.: Pagamento via PIX, USDT ou efetivo"></label>
           </div>
           <label class="check"><input type="checkbox" id="bpOn"> Responder ao comando /pedido</label>
+          <label class="check"><input type="checkbox" id="bpLancar"> Lançar cada pedido no sistema como orçamento (em Vendas › Orçamentos, pronto para Vender)</label>
+          <div class="fields">
+            <label class="field"><span class="lbl">Loja do orçamento</span><select id="bpLoja"><option value="auto">Pela moeda (R$ → São Paulo, US$ → Paraguay)</option><option value="PY">Sempre Paraguay (US$)</option><option value="SP">Sempre São Paulo (R$)</option></select></label>
+            <label class="field"><span class="lbl">Validade do orçamento (dias)</span><input type="number" id="bpValid" min="1" max="365" step="1"></label>
+          </div>
           <div><span class="lbl">Grupos onde o bot responde</span><p class="hint" style="margin:4px 0 8px">Sem nenhum marcado, ele responde em todos os grupos em que está e nas conversas diretas.</p><div class="bp-groups" id="bpGroups"></div></div>
           <div class="row actions"><button class="btn primary" id="bpSave">Salvar</button></div>
         </div>

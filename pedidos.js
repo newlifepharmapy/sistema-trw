@@ -28,7 +28,8 @@ create table if not exists bot_orders (
   cancelado_por text,
   cancelado_em bigint
 );
-create index if not exists bot_orders_ts_idx on bot_orders (ts desc);`;
+create index if not exists bot_orders_ts_idx on bot_orders (ts desc);
+alter table bot_orders add column if not exists quote_id int;`;
 const migrate = () => pool.query(SCHEMA);
 
 // "1.140,50", "1,140.50", "78", "78,5", "7.5", "1.500" (thousands) -> number
@@ -93,13 +94,13 @@ function parse(text) {
 async function matchCatalog(itens) {
   const need = itens.filter(i => i.nome);
   if (!need.length) return;
-  const { rows } = await pool.query('select codigo, nome, preco_usd, preco_brl from products where ativo');
+  const { rows } = await pool.query('select id, codigo, nome, preco_usd, preco_brl from products where ativo');
   for (const it of need) {
     const k = fold(it.nome);
     const hits = rows.filter(p => (p.codigo && fold(p.codigo) === k) || fold(p.nome) === k);
     if (hits.length !== 1) continue;
     const p = hits[0];
-    it.produto = p.nome;
+    it.produto = p.nome; it.pid = p.id; it.codigo = p.codigo || '';
     if (it.preco == null) {
       if (+p.preco_usd > 0) { it.preco = +p.preco_usd; it.moeda = 'USD'; it.doCadastro = true; }
       else if (+p.preco_brl > 0) { it.preco = +p.preco_brl; it.moeda = 'BRL'; it.doCadastro = true; }
@@ -167,6 +168,7 @@ function noteText(o, cfg = {}) {
   if (o.rate) L.push(`💱 Câmbio: R$ ${rateTxt(o.rate)}`);
   const warn = [...(o.semPreco || []).map(i => `• ${nInt(i.qtd)} ${i.nome} — falta o preço`), ...(o.erros || []).map(e => `• "${e}" — não entendi`)];
   if (warn.length) L.push('', '⚠️ *Fora da nota:*', ...warn, '_Corrija e mande o /pedido de novo._');
+  if (o.quote) L.push('', `📋 Lançado no sistema: orçamento nº ${String(o.quote.id).padStart(6, '0')} (${o.quote.loja === 'PY' ? 'Paraguay' : 'São Paulo'})`);
   if (cfg.rodape) L.push('', `_${cfg.rodape}_`);
   return L.join('\n');
 }
@@ -180,8 +182,51 @@ async function fromChat({ text, chat, chatNome, autor, autorNome }, cfg) {
   }
   const { rows } = await pool.query(`insert into bot_orders (ts,chat,chat_nome,autor,autor_nome,cliente,texto,itens,total_usd,total_brl,cotacao)
     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id, ts`,
-    [Date.now(), chat || '', chatNome || '', autor || '', autorNome || '', o.cliente, String(text).slice(0, 4000), JSON.stringify(o.itens.map(({ qtd, nome, produto, preco, moeda, total, doCadastro }) => ({ qtd, nome, produto, preco, moeda, total, doCadastro }))), o.totalUsd, o.totalBrl, o.rate]);
-  return noteText({ ...o, id: rows[0].id, ts: +rows[0].ts, autorNome }, cfg);
+    [Date.now(), chat || '', chatNome || '', autor || '', autorNome || '', o.cliente, String(text).slice(0, 4000), JSON.stringify(o.itens.map(({ qtd, nome, produto, pid, preco, moeda, total, doCadastro }) => ({ qtd, nome, produto, pid, preco, moeda, total, doCadastro }))), o.totalUsd, o.totalBrl, o.rate]);
+  const id = rows[0].id;
+  let quote = null;
+  if (cfg.lancar !== false) {
+    try { quote = await toQuote(id, o, { chatNome, autor, autorNome }, cfg); }
+    catch (e) { console.error('Bot WhatsApp: pedido não lançado como orçamento:', e.message); }
+  }
+  return noteText({ ...o, id, ts: +rows[0].ts, autorNome, quote }, cfg);
+}
+const todayLocal = () => new Date().toLocaleDateString('sv-SE', { timeZone: TZ() });
+// the order goes into the system as an open quote ("Orçamentos"), the same as one typed in by hand:
+// it does not touch stock, and "Vender" there turns it into a sale. The store follows the order's currency
+// (all in reais goes to São Paulo, otherwise Paraguay) unless one store is chosen in the tab.
+async function toQuote(orderId, o, who, cfg) {
+  if (!o.rate) return null;
+  const loja = cfg.loja === 'PY' || cfg.loja === 'SP' ? cfg.loja : o.moeda === 'BRL' ? 'SP' : 'PY';
+  const moeda = loja === 'PY' ? 'USD' : 'BRL';
+  const conv = (v, cur) => cur === moeda ? v : moeda === 'USD' ? v / o.rate : v * o.rate;
+  const itens = [];
+  for (const i of o.itens) {
+    const preco = r2(conv(i.preco, i.moeda));
+    if (i.pid) {
+      const { rows: lt } = await pool.query(`select lote, validade from stock_lots where product_id=$1 and loja=$2 and qtd > 0 order by validade = '', validade, id limit 1`, [i.pid, loja]);
+      itens.push({ pid: i.pid, nome: i.produto, codigo: i.codigo || '', lote: lt[0]?.lote || '', validade: lt[0]?.validade || '', qtd: i.qtd, preco });
+    } else itens.push({ pid: null, nome: i.nome.length <= 3 ? i.nome.toUpperCase() : i.nome.charAt(0).toUpperCase() + i.nome.slice(1), codigo: '', lote: '', validade: '', qtd: i.qtd, preco });
+  }
+  const total = r2(itens.reduce((a, i) => a + i.qtd * i.preco, 0));
+  const dias = Math.min(365, Math.max(1, Math.round(+cfg.validadeDias || 7)));
+  const validade = new Date(Date.parse(todayLocal() + 'T12:00:00Z') + dias * 864e5).toISOString().slice(0, 10);
+  const obs = [`Pedido pelo WhatsApp nº ${String(orderId).padStart(6, '0')}`, who.chatNome && 'Conversa: ' + who.chatNome, who.autorNome && 'Pedido por: ' + who.autorNome].filter(Boolean).join(' · ');
+  const { rows } = await pool.query(`insert into quotes (loja,data,ts,moeda,cliente,obs,validade,itens,total,cotacao,vendedor_id,vendedor_nome,subtotal,origem,contato)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,null,'Bot WhatsApp',$9,'whatsapp',$11) returning id`,
+    [loja, todayLocal(), Date.now(), moeda, o.cliente || '', obs, validade, JSON.stringify(itens), total, o.rate, who.autor || '']);
+  const qid = rows[0].id;
+  // linked to the registered customer with the same name, like any quote
+  await pool.query(`update quotes set cliente_id = (select id from customers where ativo and lower(nome) = lower(trim(quotes.cliente)) order by id limit 1) where id=$1`, [qid]);
+  await pool.query('update bot_orders set quote_id=$1 where id=$2', [qid, orderId]);
+  return { id: qid, loja };
+}
+// cancelling the order also cancels its quote, while the quote is still open
+async function cancel(id, por) {
+  const { rows } = await pool.query('update bot_orders set cancelado=true, cancelado_por=$1, cancelado_em=$2 where id=$3 and not cancelado returning quote_id', [por, Date.now(), id]);
+  if (!rows[0]) return false;
+  if (rows[0].quote_id) await pool.query(`update quotes set status='cancelado', cancelado_por=$1, cancelado_em=$2 where id=$3 and status='aberto'`, [por, Date.now(), rows[0].quote_id]);
+  return true;
 }
 function noteWarnOnly(o) {
   return ['⚠️ *Não consegui montar o pedido.*', ...o.semPreco.map(i => `• ${nInt(i.qtd)} ${i.nome} — falta o preço`), ...o.erros.map(e => `• "${e}" — não entendi`)].join('\n');
@@ -194,9 +239,9 @@ async function preview(text, cfg) {
 }
 
 const isCommand = text => /^\s*\/pedidos?(\b|$)/i.test(String(text || ''));
-const mapOrder = r => ({ id: r.id, ts: +r.ts, chat: r.chat, chatNome: r.chat_nome, autor: r.autor, autorNome: r.autor_nome, cliente: r.cliente, texto: r.texto, itens: r.itens, totalUsd: +r.total_usd, totalBrl: +r.total_brl, cotacao: +r.cotacao, cancelado: r.cancelado, canceladoPor: r.cancelado_por });
+const mapOrder = r => ({ quoteId: r.quote_id || null, id: r.id, ts: +r.ts, chat: r.chat, chatNome: r.chat_nome, autor: r.autor, autorNome: r.autor_nome, cliente: r.cliente, texto: r.texto, itens: r.itens, totalUsd: +r.total_usd, totalBrl: +r.total_brl, cotacao: +r.cotacao, cancelado: r.cancelado, canceladoPor: r.cancelado_por });
 // a saved order's note, as it was sent
-const savedNote = (r, cfg) => noteText({ id: r.id, ts: r.ts, cliente: r.cliente, autorNome: r.autorNome, itens: r.itens, rate: r.cotacao, totalUsd: r.totalUsd, totalBrl: r.totalBrl,
+const savedNote = (r, cfg) => noteText({ quote: r.quoteId ? { id: r.quoteId, loja: r.quoteLoja } : null, id: r.id, ts: r.ts, cliente: r.cliente, autorNome: r.autorNome, itens: r.itens, rate: r.cotacao, totalUsd: r.totalUsd, totalBrl: r.totalBrl,
   moeda: r.itens.length && r.itens.every(i => i.moeda === 'BRL') ? 'BRL' : 'USD', pecas: r.itens.reduce((a, i) => a + +i.qtd, 0) }, cfg);
 
-module.exports = { migrate, parse, parseNum, build, noteText, fromChat, preview, isCommand, mapOrder, savedNote, HELP };
+module.exports = { cancel, migrate, parse, parseNum, build, noteText, fromChat, preview, isCommand, mapOrder, savedNote, HELP };

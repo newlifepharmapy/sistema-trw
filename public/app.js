@@ -1462,7 +1462,7 @@ function renderOrc() {
   const f = $('#oFilter').value, L = S.quotes.filter(q => f === 'all' || q.status === f).slice(0, 300);
   const stPill = q => q.status === 'vendido' ? '<span class="pill ok">virou venda</span>' : q.status === 'cancelado' ? '<span class="pill bad">cancelado</span>' : qExpired(q) ? '<span class="pill warn">vencido</span>' : '<span class="pill">em aberto</span>';
   $('#orcList').innerHTML = L.length ? `<table><thead><tr><th>Nº</th><th>Data</th><th>Loja</th><th>Cliente</th><th>Itens</th><th>Válido até</th><th>Situação</th><th class="r">Total</th>${can('lucro') ? '<th class="r">Lucro previsto</th>' : ''}<th></th></tr></thead><tbody>${L.map(q => { const oc = q.moeda === 'USD' ? 'BRL' : 'USD';
-    return `<tr class="${q.status === 'cancelado' ? 'cancel' : ''}"><td class="num">${String(q.id).padStart(6, '0')}</td><td class="num">${fDate(q.data)}</td><td><span class="pill ${q.loja.toLowerCase()}">${q.loja}</span></td><td>${esc(q.cliente || '—')}${q.origem === 'site' ? `<div><span class="pill ok">Loja online</span></div>${q.contato ? `<div class="hint num">${esc(q.contato)}</div>` : ''}` : ''}</td><td>${itemLines(q.itens, q.moeda)}</td><td class="num">${q.validade ? fDate(q.validade) : '—'}</td><td>${stPill(q)}</td><td class="r num"><b>${fm(q.total, q.moeda)}</b><div class="hint">${fm(saleIn(q, oc), oc)}</div>${+q.freteValor ? `<div class="hint">frete ${fm(+q.freteValor, q.moeda)}${q.freteiro ? ' · ' + esc(q.freteiro) : ''}</div>` : ''}</td>${can('lucro') ? (() => { const e = expProfit(q.itens || [], q.loja, q.moeda); return `<td class="r num"><b class="${e.p < 0 ? 'neg' : 'pos'}">${fm(e.p, q.moeda)}</b><div class="hint">margem ${marg(e.p, e.v)}</div><div class="hint">custo de hoje</div></td>`; })() : ''}
+    return `<tr class="${q.status === 'cancelado' ? 'cancel' : ''}"><td class="num">${String(q.id).padStart(6, '0')}</td><td class="num">${fDate(q.data)}</td><td><span class="pill ${q.loja.toLowerCase()}">${q.loja}</span></td><td>${esc(q.cliente || '—')}${q.origem === 'whatsapp' ? `<div><span class="pill ok">WhatsApp</span></div>` : q.origem === 'site' ? `<div><span class="pill ok">Loja online</span></div>${q.contato ? `<div class="hint num">${esc(q.contato)}</div>` : ''}` : ''}</td><td>${itemLines(q.itens, q.moeda)}</td><td class="num">${q.validade ? fDate(q.validade) : '—'}</td><td>${stPill(q)}</td><td class="r num"><b>${fm(q.total, q.moeda)}</b><div class="hint">${fm(saleIn(q, oc), oc)}</div>${+q.freteValor ? `<div class="hint">frete ${fm(+q.freteValor, q.moeda)}${q.freteiro ? ' · ' + esc(q.freteiro) : ''}</div>` : ''}</td>${can('lucro') ? (() => { const e = expProfit(q.itens || [], q.loja, q.moeda); return `<td class="r num"><b class="${e.p < 0 ? 'neg' : 'pos'}">${fm(e.p, q.moeda)}</b><div class="hint">margem ${marg(e.p, e.v)}</div><div class="hint">custo de hoje</div></td>`; })() : ''}
       <td class="r" style="white-space:nowrap"><button class="btn small" data-oprint="${q.id}">Imprimir</button> <button class="btn small" data-owa="${q.id}">WhatsApp</button>${q.status === 'aberto' ? ` <button class="btn small" data-oedit="${q.id}">Editar</button> <button class="btn small primary" data-osell="${q.id}">Vender</button> <button class="btn small danger" data-ocancel="${q.id}">Cancelar</button>` : ''}${q.status === 'cancelado' && can('excluir') ? ` <button class="btn small danger" data-odel="${q.id}">Excluir</button>` : ''}</td></tr>`; }).join('')}</tbody></table>`
     : `<div class="empty">${S.quotes.length ? 'Nenhum orçamento neste filtro.' : 'Nenhum orçamento ainda.'}</div>`;
 }
@@ -1707,6 +1707,7 @@ function paintBped() {
   $('#bpState').textContent = c.ativo === false ? 'Desligado' : 'Ligado'; $('#bpState').className = 'pill ' + (c.ativo === false ? 'bad' : 'ok');
   if (!bpDirty) {
     $('#bpTitulo').value = c.titulo || ''; $('#bpRodape').value = c.rodape || ''; $('#bpOn').checked = c.ativo !== false;
+    $('#bpLancar').checked = c.lancar !== false; $('#bpLoja').value = c.loja || 'auto'; $('#bpValid').value = c.validadeDias || 7;
     const sel = new Set(c.grupos || []), gs = [...(bpD.grupos || [])];
     for (const g of sel) if (!gs.some(x => x.id === g)) gs.push({ id: g, nome: g });
     $('#bpGroups').innerHTML = gs.length ? gs.map(g => `<label class="check"><input type="checkbox" value="${esc(g.id)}"${sel.has(g.id) ? ' checked' : ''}> ${esc(g.nome)}</label>`).join('')
@@ -1714,12 +1715,13 @@ function paintBped() {
   }
   const f = $('#bpFind').value.trim().toLowerCase();
   const L = L0.filter(p => !f || [p.cliente, p.chatNome, p.autorNome, p.autor, ...p.itens.map(i => i.produto || i.nome)].some(x => (x || '').toLowerCase().includes(f)));
-  $('#bpList').innerHTML = L.length ? `<table><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Grupo / conversa</th><th>Itens</th><th class="r">Total</th><th>Pedido por</th><th></th></tr></thead><tbody>${L.map(p => {
+  $('#bpList').innerHTML = L.length ? `<table><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Grupo / conversa</th><th>Itens</th><th class="r">Total</th><th>Pedido por</th><th>No sistema</th><th></th></tr></thead><tbody>${L.map(p => {
     const brl = p.itens.length && p.itens.every(i => i.moeda === 'BRL');
     return `<tr class="${p.cancelado ? 'cancel' : ''}"><td class="num">${String(p.id).padStart(6, '0')}</td><td class="num">${new Date(p.ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(p.cliente || '—')}</td><td>${esc(p.chatNome || '—')}</td>
       <td><div class="itlist">${p.itens.map(i => `<div class="it"><div><span class="num">${(+i.qtd).toLocaleString('pt-BR')}×</span> ${esc(i.produto || i.nome)} <span class="hint">${fmd(i.preco, i.moeda)}</span><span class="itv num">${fmd(i.total, i.moeda)}</span></div></div>`).join('')}</div></td>
       <td class="r num"><b>${brl ? fmd(p.totalBrl, 'BRL') : fmd(p.totalUsd, 'USD')}</b><div class="hint">${brl ? fmd(p.totalUsd, 'USD') : fmd(p.totalBrl, 'BRL')}</div>${p.cotacao ? `<div class="hint">câmbio ${fRate(p.cotacao)}</div>` : ''}</td>
       <td>${esc(p.autorNome || (p.autor ? '+' + p.autor : '—'))}</td>
+      <td>${p.quoteId ? `<button class="btn small" data-goto="orc" title="Abrir Orçamentos">Orçamento nº ${String(p.quoteId).padStart(6, '0')}</button><div class="hint">${p.quoteLoja === 'PY' ? 'Paraguay' : 'São Paulo'} · ${p.quoteStatus === 'vendido' ? 'virou venda' + (p.vendaId ? ' nº ' + p.vendaId : '') : p.quoteStatus === 'cancelado' ? 'cancelado' : 'em aberto'}</div>` : '<span class="hint">não lançado</span>'}</td>
       <td class="r" style="white-space:nowrap"><button class="btn small" data-bpnote="${p.id}">${bpNoteId === p.id ? 'Fechar nota' : 'Ver nota'}</button>${p.cancelado ? ' <span class="pill bad">cancelado</span>' : ` <button class="btn small danger" data-bpcancel="${p.id}">Cancelar</button>`}${can('excluir') ? ` <button class="btn small danger" data-bpdel="${p.id}" title="Apaga o pedido de vez">Excluir</button>` : ''}</td></tr>`;
   }).join('')}</tbody></table>`
     : `<div class="empty">${L0.length ? 'Nenhum pedido nesta busca.' : 'Nenhum pedido recebido ainda. Mande /pedido num grupo com o bot.'}</div>`;
@@ -1729,10 +1731,10 @@ async function bpPreview() {
 }
 $('#bpIn').addEventListener('input', () => { clearTimeout(bpT); bpT = setTimeout(bpPreview, 350); });
 $('#bpFind').oninput = () => bpD && paintBped();
-['bpTitulo', 'bpRodape', 'bpOn'].forEach(id => $('#' + id).addEventListener('input', () => { bpDirty = true; }));
+['bpTitulo', 'bpRodape', 'bpOn', 'bpLancar', 'bpLoja', 'bpValid'].forEach(id => $('#' + id).addEventListener('input', () => { bpDirty = true; }));
 $('#bpGroups').addEventListener('change', () => { bpDirty = true; });
 $('#bpSave').onclick = async () => {
-  const body = { ativo: $('#bpOn').checked, titulo: $('#bpTitulo').value, rodape: $('#bpRodape').value, grupos: [...document.querySelectorAll('#bpGroups input:checked')].map(i => i.value) };
+  const body = { ativo: $('#bpOn').checked, lancar: $('#bpLancar').checked, loja: $('#bpLoja').value, validadeDias: +$('#bpValid').value || 7, titulo: $('#bpTitulo').value, rodape: $('#bpRodape').value, grupos: [...document.querySelectorAll('#bpGroups input:checked')].map(i => i.value) };
   if (await act(() => api('/bot/pedidos/config', 'POST', body), 'Configuração dos pedidos salva.')) { bpDirty = false; await loadBped(); bpPreview(); }
 };
 document.addEventListener('click', async e => {

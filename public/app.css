@@ -433,3 +433,4 @@ select.small{padding:5px 8px;font-size:.84rem;width:auto}
 #bpOut,#bpIn{min-height:440px}
 #bpNote{min-height:460px;margin-top:12px}
 @media (max-width:640px){#bpIn{min-height:150px}}
+.side-brand .mark{font-size:.7rem;letter-spacing:.02em}

@@ -1046,14 +1046,15 @@ app.get('/api/bot/previa/:loja', auth, need('usuarios'), h(async (req, res) => {
 // ---------- pedidos pelo WhatsApp ("/pedido 10pcs tg $78, ...") ----------
 const pedidos = require('./pedidos');
 app.get('/api/bot/pedidos', auth, need('usuarios'), h(async (req, res) => {
-  const { rows } = await pool.query('select * from bot_orders order by ts desc limit 500');
+  const { rows } = await pool.query('select b.*, q.status quote_status, q.loja quote_loja, q.venda_id quote_venda from bot_orders b left join quotes q on q.id = b.quote_id order by b.ts desc limit 500');
   const { config } = await bot.status();
-  res.json({ pedidos: rows.map(pedidos.mapOrder), config: config.pedidos || {}, grupos: (await bot.status()).grupos });
+  res.json({ pedidos: rows.map(r => ({ ...pedidos.mapOrder(r), quoteStatus: r.quote_status || null, quoteLoja: r.quote_loja || null, vendaId: r.quote_venda || null })), config: config.pedidos || {}, grupos: (await bot.status()).grupos });
 }));
 app.post('/api/bot/pedidos/config', auth, need('usuarios'), h(async (req, res) => {
   const b = req.body;
   const grupos = (Array.isArray(b.grupos) ? b.grupos : []).map(g => str(g, 120)).filter(g => /^[\d-]+@g\.us$/.test(g)).slice(0, 200);
-  const cfg = { ativo: b.ativo !== false, grupos, titulo: str(b.titulo, 80), rodape: str(b.rodape, 300) };
+  const cfg = { ativo: b.ativo !== false, grupos, titulo: str(b.titulo, 80), rodape: str(b.rodape, 300), lancar: b.lancar !== false, loja: ['PY', 'SP'].includes(b.loja) ? b.loja : 'auto',
+    validadeDias: Math.min(365, Math.max(1, Math.round(num(b.validadeDias, 7)))) };
   await bot.saveConfig({ pedidos: cfg });
   bump(); res.json({ ok: true, config: cfg });
 }));
@@ -1062,14 +1063,13 @@ app.post('/api/bot/pedidos/previa', auth, need('usuarios'), h(async (req, res) =
   res.json({ texto: await pedidos.preview(str(req.body.texto, 4000), config.pedidos || {}) });
 }));
 app.get('/api/bot/pedidos/:id/nota', auth, need('usuarios'), h(async (req, res) => {
-  const { rows } = await pool.query('select * from bot_orders where id=$1', [+req.params.id]);
+  const { rows } = await pool.query('select b.*, q.loja quote_loja from bot_orders b left join quotes q on q.id = b.quote_id where b.id=$1', [+req.params.id]);
   if (!rows[0]) bad('Pedido não encontrado.');
   const { config } = await bot.status();
-  res.json({ texto: pedidos.savedNote(pedidos.mapOrder(rows[0]), config.pedidos || {}) });
+  res.json({ texto: pedidos.savedNote({ ...pedidos.mapOrder(rows[0]), quoteLoja: rows[0].quote_loja }, config.pedidos || {}) });
 }));
 app.post('/api/bot/pedidos/:id/cancel', auth, need('usuarios'), h(async (req, res) => {
-  const r = await pool.query('update bot_orders set cancelado=true, cancelado_por=$1, cancelado_em=$2 where id=$3 and not cancelado', [req.user.nome, Date.now(), +req.params.id]);
-  if (!r.rowCount) bad('Pedido não encontrado ou já cancelado.');
+  if (!(await pedidos.cancel(+req.params.id, req.user.nome))) bad('Pedido não encontrado ou já cancelado.');
   bump(); res.json({ ok: true });
 }));
 app.delete('/api/bot/pedidos/:id', auth, need('excluir'), h(async (req, res) => {
@@ -1105,7 +1105,7 @@ async function seedAdmin() {
 }
 
 migrate().then(seedAdmin).then(sessionSecret).then(initSession).then(() => {
-  app.listen(PORT, () => console.log(`Sistema TRW rodando na porta ${PORT}`));
+  app.listen(PORT, () => console.log(`GOAT - Gestão Comercial rodando na porta ${PORT}`));
   bot.start(bump).catch(e => console.error('Bot WhatsApp não iniciou:', e.message));
   if (process.env.COTACAO_AUTO !== 'off') { autoRate(); setInterval(() => autoRate().catch(e => console.error(e)), 5 * 60 * 1000); }
 }).catch(e => { console.error('Falha ao iniciar:', e); process.exit(1); });
