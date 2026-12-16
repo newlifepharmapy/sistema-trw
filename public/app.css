@@ -42,6 +42,31 @@ h2{font-size:1rem;font-weight:600}
 .login-card h2{font-size:1.5rem}
 .login-screen.solo{grid-template-columns:1fr;place-items:center;min-height:100vh}
 .form-err{background:var(--bad-soft);color:var(--bad);border-radius:8px;padding:9px 12px;font-weight:500;font-size:.9rem}
+/* login: dark animated trade theme */
+.login-screen.trade{position:fixed;inset:0;overflow:auto;background:radial-gradient(1200px 700px at 78% 12%,rgba(201,162,78,.13),transparent 60%),radial-gradient(900px 600px at 10% 95%,rgba(34,197,94,.08),transparent 60%),#05080d;color:#e7ecf2;color-scheme:dark;padding:24px 16px 64px}
+.login-screen.trade .lfx{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.login-screen.trade .login-card{position:relative;z-index:1;width:min(360px,100%);padding:28px 24px 24px;gap:14px;background:rgba(10,15,24,.72);border:1px solid rgba(201,162,78,.35);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.03) inset,0 0 40px rgba(201,162,78,.08);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:lcardIn .7s ease-out both}
+.login-screen.trade .login-card::before{content:"";position:absolute;left:24px;right:24px;top:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#e3c06d,transparent);background-size:200% 100%;animation:lsheen 4s linear infinite}
+.login-screen.trade .lbl{color:#9aa8b8}
+.login-screen.trade input{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:#f3f5f8;border-radius:9px;padding:11px 12px;font-size:1rem}
+.login-screen.trade input:focus{outline:none;border-color:#c9a24e;box-shadow:0 0 0 3px rgba(201,162,78,.2)}
+.login-screen.trade #lPass{font-family:"IBM Plex Mono",monospace;letter-spacing:.3em;font-size:1.15rem}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.keypad button{height:50px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#f1f4f7;font:600 1.25rem "IBM Plex Mono",monospace;cursor:pointer;transition:background .12s,transform .08s,border-color .12s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.keypad button:hover{background:rgba(201,162,78,.14);border-color:rgba(201,162,78,.45)}
+.keypad button:active{transform:scale(.95);background:rgba(201,162,78,.25)}
+.keypad button[data-k]{color:#c9a24e;font-size:1.05rem}.keypad button[data-k=del]{font-size:1.5rem}
+.login-screen.trade .btn.primary{background:linear-gradient(180deg,#d9b25c,#b8913f);border:0;color:#120d02;padding:12px 14px;font-size:1rem;border-radius:10px;letter-spacing:.02em}
+.login-screen.trade .btn.primary:hover{filter:brightness(1.08)}
+.login-screen.trade .form-err{background:rgba(239,68,68,.12);color:#fca5a5;border:1px solid rgba(239,68,68,.3)}
+.ltick{position:fixed;left:0;right:0;bottom:0;height:34px;overflow:hidden;border-top:1px solid rgba(201,162,78,.22);background:rgba(5,8,13,.82);z-index:1;display:flex;align-items:center}
+.ltick-in{display:flex;gap:36px;white-space:nowrap;font:500 .8rem "IBM Plex Mono",monospace;color:#8fa0b2;animation:ltick 40s linear infinite;padding-left:100%}
+.ltick-in b{color:#e3c06d;font-weight:600;margin-right:6px}.ltick-in .up{color:#4ade80}.ltick-in .dn{color:#f87171}
+@keyframes ltick{to{transform:translateX(-100%)}}
+@keyframes lsheen{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes lcardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ltick-in,.login-screen.trade .login-card,.login-screen.trade .login-card::before{animation:none}.ltick-in{padding-left:16px}}
+@media (max-width:640px){.login-screen.trade{padding:18px 16px 56px}.login-screen.trade .login-card{padding:22px 18px 18px}.keypad button{height:54px}}
 @media (max-width:820px){.login-screen{grid-template-columns:1fr}.login-side{padding:32px 20px}.login-side h1{font-size:1.5rem}}
 
 /* shell */

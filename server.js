@@ -143,7 +143,9 @@ const setupOpen = () => Date.now() - STARTED < SETUP_WINDOW;
 app.get('/api/status', h(async (req, res) => {
   const { rows } = await pool.query('select count(*)::int n from users');
   const empty = rows[0].n === 0;
-  res.json({ setup: empty && setupOpen(), setupExpired: empty && !setupOpen() });
+  // the dollar rate is public already (online shop header); the login ticker shows it
+  const { rows: fx } = await pool.query('select cotacao from settings where id=1').catch(() => ({ rows: [] }));
+  res.json({ setup: empty && setupOpen(), setupExpired: empty && !setupOpen(), cotacao: fx[0] && +fx[0].cotacao || null });
 }));
 app.post('/api/setup', h(async (req, res) => {
   if (!setupOpen()) throw new HttpError(403, 'O prazo para criar o primeiro supervisor terminou. Reinicie o serviço no Railway e tente de novo.');
