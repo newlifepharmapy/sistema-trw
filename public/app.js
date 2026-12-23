@@ -325,6 +325,7 @@ function show(t) {
   $$('#nav button').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $$('.pane').forEach(p => p.hidden = p.id !== 'pane-' + t);
   $('#pageTitle').textContent = TITLES[t];
+  { const g = $(`#nav [data-tab="${t}"]`)?.closest('.nav-g')?.firstElementChild; $('#pageCrumb').textContent = g ? 'GOAT  /  ' + g.textContent : 'GOAT'; }
   refresh(); if (t === 'PY' || t === 'SP') setTimeout(() => $('#q-' + t)?.focus(), 30);
 }
 function refresh() {
