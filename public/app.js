@@ -5,7 +5,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOJAS = { PY: { nome: 'Paraguay', cur: 'USD' }, SP: { nome: 'São Paulo', cur: 'BRL' } };
 const PAYS = ['PIX / Transf.', 'USDT', 'EFETIVO'];
-const TITLES = { dash: 'Dashboard', PY: 'Vendas Paraguay', SP: 'Vendas São Paulo', orc: 'Orçamentos', hist: 'Histórico de vendas', cli: 'Clientes', forn: 'Negócios / Fornecedores', tab: 'Tabela WhatsApp', stock: 'Estoque total', stPY: 'Estoque Paraguay', stSP: 'Estoque São Paulo', prod: 'Produtos', buy: 'Compras e entradas', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', bped: 'Pedidos WhatsApp', shop: 'Loja online' };
+const TITLES = { dash: 'Dashboard', PY: 'Vendas Paraguay', SP: 'Vendas São Paulo', orc: 'Orçamentos', hist: 'Histórico de vendas', cli: 'Clientes', forn: 'Negócios / Fornecedores', tab: 'Tabela WhatsApp', stock: 'Estoque Geral', stPY: 'Estoque 01 - PY', stSP: 'Estoque 02 - SP', prod: 'Produtos', buy: 'Compras/Entradas', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', bped: 'Pedidos WhatsApp', shop: 'Loja online' };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 const S = { v: null, rate: null, settings: null, historico: [], users: [], products: [], sales: [], purchases: [], imports: [], transfers: [], trfItems: [], quotes: [], orcItems: [], me: null, tab: null,
@@ -59,7 +59,7 @@ const PERMS = [
   ['excluir', 'Excluir definitivamente', 'Apaga de vez o que foi cancelado, produtos, cotações e usuários inativos'],
   ['exportar', 'Exportar vendas', 'Baixar o histórico em CSV'],
   ['produtos', 'Cadastrar produtos', 'Criar, editar e excluir produtos'],
-  ['compras', 'Compras e entradas', 'Dar entrada de mercadoria no estoque'],
+  ['compras', 'Compras/Entradas', 'Dar entrada de mercadoria no estoque'],
   ['importacoes', 'Importações', 'Criar, acompanhar e receber importações'],
   ['cambio', 'Cotação do dólar', 'Atualizar a cotação do dia'],
   ['usuarios', 'Usuários e permissões', 'Cadastrar usuários e mudar permissões'],
@@ -843,7 +843,7 @@ function renderStock() {
   const val = l => S.products.reduce((a, p) => a + Math.max(0, stockOf(p, l)) * costOf(p, l), 0);
   const py = tot('PY'), br = tot('SP'), all = py + br, nf0 = n => n.toLocaleString('pt-BR');
   const k = (cls, head, v, sub) => `<div class="kpi big ${cls}"><span class="lbl hd">${head}</span><span class="v">${v}</span><span class="s">${sub}</span></div>`;
-  $('#sKpis').innerHTML = k('', 'Estoque total', nf0(all), `${S.products.length} produtos · custo ${fm(val('PY') + val('SP'), 'USD')}`)
+  $('#sKpis').innerHTML = k('', 'Estoque geral', nf0(all), `${S.products.length} produtos · custo ${fm(val('PY') + val('SP'), 'USD')}`)
     + k('py', FLAG_PY + 'Estoque PY', nf0(py), `${all ? Math.round(py / all * 100) : 0}% do total · custo ${fm(val('PY'), 'USD')}`)
     + k('sp', FLAG_BR + 'Estoque BR', nf0(br), `${all ? Math.round(br / all * 100) : 0}% do total · custo ${fm(val('SP'), 'USD')}`);
   fillGM($('#sGrupo'), $('#sMarca'));
