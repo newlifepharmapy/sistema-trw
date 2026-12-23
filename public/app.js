@@ -295,12 +295,14 @@ function refresh() {
 function buildSalePane(l) {
   const c = S.carts[l];
   $('#pane-' + l).innerHTML = `
+  <div class="card salehead" id="sh-${l}">
+    <label class="field" id="cliw-${l}"><span class="lbl">Cliente</span><input type="text" id="cli-${l}" list="dlCli" autocomplete="off" placeholder="Nome ou telefone (opcional)"></label>
+    <div id="payw-${l}"><span class="lbl">Forma de pagamento</span><div class="pays" id="pay-${l}">${PAYS.map(p => `<button data-p="${p}">${p}</button>`).join('')}</div></div>
+  </div>
   <div class="sale">
     <div class="card">
-      <div class="search-row">
-        <div class="search"><input type="text" id="q-${l}" autocomplete="off" placeholder="Código ou nome do produto e Enter"><div class="sugg" id="sg-${l}" hidden></div></div>
-        <select id="pl-${l}" class="prod-pick" aria-label="Produtos em estoque"></select>
-      </div>
+      <span class="lbl">Produto</span>
+      <div class="search pfield"><input type="text" id="q-${l}" autocomplete="off" placeholder="Código ou nome do produto"><button type="button" class="pf-list" id="pt-${l}" aria-label="Ver produtos disponíveis"><span id="pc-${l}"><span class="pf-t">Disponíveis</span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="sugg" id="sg-${l}" hidden></div></div>
       <div class="tablewrap"><table class="cart"><thead><tr><th>Produto</th><th class="r">Qtd</th><th class="r">Preço un.</th><th class="r">Subtotal</th><th></th></tr></thead><tbody id="cart-${l}"></tbody></table></div>
       <div class="empty" id="ce-${l}">Digite o código ou o nome do produto e tecle Enter. Se o produto não estiver cadastrado, ele entra como item avulso e você informa o preço.</div>
     </div>
@@ -314,8 +316,6 @@ function buildSalePane(l) {
         <div class="fields" style="grid-template-columns:1fr 1fr;gap:10px"><label class="field"><span class="lbl">Frete (%)</span><input type="number" id="efp-${l}" min="0" step="0.01" placeholder="Ex.: 8"></label><label class="field"><span class="lbl" id="efvl-${l}">Frete (valor)</span><input type="number" id="efv-${l}" min="0" step="0.01" placeholder="Ex.: 25"></label></div>
         <div class="hint" id="efh-${l}">A mesma % do frete é somada ao custo de cada produto em São Paulo.</div>
       </div>` : ''}
-      <div id="payw-${l}"><span class="lbl">Pagamento</span><div class="pays" id="pay-${l}" style="margin-top:6px">${PAYS.map(p => `<button data-p="${p}">${p}</button>`).join('')}</div></div>
-      <label class="field" id="cliw-${l}"><span class="lbl">Cliente (opcional)</span><input type="text" id="cli-${l}" list="dlCli" autocomplete="off" placeholder="Nome ou telefone"></label>
       <button class="btn primary go" id="go-${l}">Registrar venda</button>
       <div class="hint">Atalhos: <span class="kbd">Enter</span> adiciona produto · <span class="kbd">F2</span> registra a venda</div>
     </aside>
@@ -326,26 +326,36 @@ function buildSalePane(l) {
   </div>
   ${l === 'PY' ? `<div class="card" id="envc-${l}"><div class="row between"><h2>Notas enviadas p/ estoque São Paulo</h2><div class="row" id="ens-${l}"></div></div><div class="tablewrap" id="envl-${l}"></div></div>` : ''}`;
   $('#edx-' + l).onclick = () => saleEditEnd(l);
-  $('#pl-' + l).onchange = e => { const p = S.products.find(x => x.id === +e.target.value); e.target.value = ''; if (p) { addToCart(l, p); $('#q-' + l).focus(); } };
-  const q = $('#q-' + l), sg = $('#sg-' + l); let hits = [], hi = 0;
+  const q = $('#q-' + l), sg = $('#sg-' + l); let hits = [], hi = 0, all = false;
   const drawSugg = () => {
     const t = q.value.trim().toLowerCase();
-    if (!t) { sg.hidden = true; hits = []; return; }
-    hits = S.products.filter(p => (p.codigo || '').toLowerCase() === t).concat(S.products.filter(p => (p.codigo || '').toLowerCase() !== t && ((p.codigo || '').toLowerCase().startsWith(t) || p.nome.toLowerCase().includes(t)))).slice(0, 7);
+    if (!t && !all) { sg.hidden = true; hits = []; return; }
+    sg.classList.toggle('all', all);
+    if (!t) {
+      // the full list of products with stock in this store, inside the same field
+      hits = S.products.filter(p => stockOf(p, l) > 0).sort((a, b) => a.nome.localeCompare(b.nome));
+      hi = Math.min(hi, Math.max(hits.length - 1, 0));
+      sg.innerHTML = hits.length ? hits.map((p, i) => suggRow(p, i)).join('') : '<div class="empty">Nenhum produto em estoque nesta loja.</div>';
+      sg.hidden = false; return;
+    }
+    hits = S.products.filter(p => (p.codigo || '').toLowerCase() === t).concat(S.products.filter(p => (p.codigo || '').toLowerCase() !== t && ((p.codigo || '').toLowerCase().startsWith(t) || p.nome.toLowerCase().includes(t)))).slice(0, all ? 50 : 7);
     hi = Math.min(hi, Math.max(hits.length - 1, 0));
-    sg.innerHTML = hits.map((p, i) => `<button data-i="${i}" class="${i === hi ? 'on' : ''}"><span><span class="code">${esc(p.codigo || '')}</span> ${esc(p.nome)}</span><span class="row" style="gap:8px"><span class="num">${fm(priceFor(p, c.cur), c.cur)}</span>${(fl => (fl?.lote ? `<span class="hint">Lote ${esc(fl.lote)}</span>` : '') + (fl?.validade ? `<span class="pill ${daysTo(fl.validade) < 0 ? 'bad' : daysTo(fl.validade) <= 90 ? 'warn' : ''}">val. ${fVal(fl.validade)}</span>` : ''))(firstLot(p, l))}<span class="pill ${stockOf(p, l) <= 0 ? 'bad' : ''}">${stockOf(p, l)} em estoque</span></span></button>`).join('')
+    sg.innerHTML = hits.map((p, i) => suggRow(p, i)).join('')
       + `<button data-i="-1" class="${hits.length ? '' : 'on'}"><span>Adicionar “${esc(q.value.trim())}” como item avulso</span><span class="hint">Enter</span></button>`;
     sg.hidden = false;
   };
-  const pick = i => { if (i >= 0 && hits[i]) addToCart(l, hits[i]); else if (q.value.trim()) addToCart(l, null, q.value.trim()); q.value = ''; hi = 0; sg.hidden = true; if (i >= 0) q.focus(); };
+  const suggRow = (p, i) => `<button data-i="${i}" class="${i === hi ? 'on' : ''}"><span><span class="code">${esc(p.codigo || '')}</span> ${esc(p.nome)}</span><span class="row" style="gap:8px"><span class="num">${fm(priceFor(p, c.cur), c.cur)}</span>${(fl => (fl?.lote ? `<span class="hint">Lote ${esc(fl.lote)}</span>` : '') + (fl?.validade ? `<span class="pill ${daysTo(fl.validade) < 0 ? 'bad' : daysTo(fl.validade) <= 90 ? 'warn' : ''}">val. ${fVal(fl.validade)}</span>` : ''))(firstLot(p, l))}<span class="pill ${stockOf(p, l) <= 0 ? 'bad' : ''}">${stockOf(p, l)} em estoque</span></span></button>`;
+  const pick = i => { if (i >= 0 && hits[i]) addToCart(l, hits[i]); else if (q.value.trim()) addToCart(l, null, q.value.trim()); q.value = ''; hi = 0; all = false; sg.hidden = true; if (i >= 0) q.focus(); };
   q.oninput = () => { hi = 0; drawSugg(); };
+  $('#pt-' + l).onmousedown = e => e.preventDefault();
+  $('#pt-' + l).onclick = () => { all = sg.hidden || !all; hi = 0; if (all) { drawSugg(); q.focus(); } else sg.hidden = true; };
   q.onkeydown = e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(hi + 1, hits.length - 1); drawSugg(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(hi - 1, 0); drawSugg(); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (!q.value.trim()) return; pick(hits.length ? hi : -1); }
-    else if (e.key === 'Escape') { sg.hidden = true; }
+    else if (e.key === 'Enter') { e.preventDefault(); if (!q.value.trim()) { if (all && hits[hi]) pick(hi); return; } pick(hits.length ? hi : -1); }
+    else if (e.key === 'Escape') { sg.hidden = true; all = false; }
   };
-  q.onblur = () => setTimeout(() => sg.hidden = true, 150);
+  q.onblur = () => setTimeout(() => { sg.hidden = true; all = false; }, 150);
   sg.onmousedown = e => e.preventDefault();
   sg.onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i); };
   $('#cur-' + l).onclick = e => {
@@ -389,7 +399,7 @@ function renderCart(l) {
   $('#ed-' + l).hidden = !c.editId; $('#edt-' + l).textContent = c.editId ? `Editando a venda nº ${c.editId}` : '';
   const env = isEnv(c, l);
   if ($('#env-' + l)) { $('#envw-' + l).hidden = !!c.editId || !can('compras'); $('#envc-' + l).hidden = !can('compras'); $('#env-' + l).checked = env; $('#envb-' + l).hidden = !env; $('#envw-' + l).classList.toggle('on', env); }
-  $('#payw-' + l).hidden = env; $('#cliw-' + l).hidden = env;
+  $('#payw-' + l).hidden = env; $('#cliw-' + l).hidden = env; $('#sh-' + l).hidden = env;
   $('#go-' + l).textContent = c.editId ? 'Salvar alterações' : env ? 'Enviar para estoque São Paulo' : 'Registrar venda';
   $('#cart-' + l).innerHTML = c.items.map((it, i) => `<tr><td>${it.codigo ? `<span class="num hint">${esc(it.codigo)}</span> ` : ''}${esc(it.nome)}${it.pid ? '' : ' <span class="pill">avulso</span>'}${lotPick(it, l, i)}</td>
     <td class="r"><input class="q" type="number" min="0" step="1" value="${it.qtd}" data-i="${i}" data-f="q" aria-label="Quantidade"></td>
@@ -501,9 +511,9 @@ document.addEventListener('click', async e => {
 });
 // list of every product with stock in this store, to pick without typing
 function fillPick(l) {
-  const sel = $('#pl-' + l); if (!sel || document.activeElement === sel) return;
-  const c = S.carts[l], av = S.products.filter(p => stockOf(p, l) > 0);
-  sel.innerHTML = `<option value="">${av.length ? `Produtos em estoque (${av.length})` : 'Nenhum produto em estoque'}</option>` + av.map(p => `<option value="${p.id}">${esc((p.codigo ? p.codigo + ' · ' : '') + p.nome)}${firstLot(p, l)?.lote ? ' · lote ' + esc(firstLot(p, l).lote) : ''} — ${stockOf(p, l)} un. · ${fm(priceFor(p, c.cur), c.cur)}</option>`).join('');
+  const el = $('#pc-' + l); if (!el) return;
+  const n = S.products.filter(p => stockOf(p, l) > 0).length;
+  el.innerHTML = n ? `<span class="pf-t">Disponíveis </span>(${n})` : 'Sem estoque';
 }
 function renderSaleData(l) {
   fillPick(l);

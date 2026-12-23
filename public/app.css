@@ -709,3 +709,19 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
   .toolbar select,.toolbar input[type=search]{min-width:0;flex:1 1 180px}
 }
+
+/* ===== Sale page: header (Cliente + Forma de pagamento) and one product field with the stock list ===== */
+.salehead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:end;margin-bottom:16px}
+.salehead[hidden]{display:none}
+.salehead{align-items:start}
+.salehead .pays{margin-top:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sale > .card > .lbl{display:block;margin-bottom:6px}
+.pfield{position:relative;margin-bottom:14px}
+.pfield input{width:100%;padding-right:150px}
+.pf-list{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:6px;border:0;border-left:1px solid var(--line);background:none;color:var(--muted);font-size:.82rem;font-weight:600;padding:6px 10px;border-radius:0 8px 8px 0;cursor:pointer}
+.pf-list:hover{color:var(--fg)}
+.pfield .sugg{max-height:min(420px,60vh);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pfield .sugg .empty{padding:12px}
+@media (max-width:760px){.salehead{grid-template-columns:1fr;gap:12px}}
+.pfield input{text-overflow:ellipsis}
+@media (max-width:640px){.pf-t{display:none}.pfield input{padding-right:70px}.pf-list{font-size:.76rem;padding:6px 8px}}
