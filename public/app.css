@@ -725,3 +725,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media (max-width:760px){.salehead{grid-template-columns:1fr;gap:12px}}
 .pfield input{text-overflow:ellipsis}
 @media (max-width:640px){.pf-t{display:none}.pfield input{padding-right:70px}.pf-list{font-size:.76rem;padding:6px 8px}}
+
+/* sale header now holds only the customer field */
+.salehead{grid-template-columns:minmax(0,560px)}
+.cfield{margin:6px 0 0}
+.cfield input{padding-right:48px}
+.cfield .pf-list{padding:6px 12px}
+.cfield .sugg button .hint{font-size:.8rem}

@@ -296,8 +296,7 @@ function buildSalePane(l) {
   const c = S.carts[l];
   $('#pane-' + l).innerHTML = `
   <div class="card salehead" id="sh-${l}">
-    <label class="field" id="cliw-${l}"><span class="lbl">Cliente (opcional)</span><input type="text" id="cli-${l}" list="dlCli" autocomplete="off" placeholder="Nome ou telefone"></label>
-    <div id="payw-${l}"><span class="lbl">Pagamento</span><div class="pays" id="pay-${l}">${PAYS.map(p => `<button data-p="${p}">${p}</button>`).join('')}</div></div>
+    <div class="field" id="cliw-${l}"><span class="lbl">Cliente</span><div class="search pfield cfield"><input type="text" id="cli-${l}" autocomplete="off" placeholder="Nome ou telefone"><button type="button" class="pf-list" id="clt-${l}" aria-label="Ver clientes"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="sugg" id="csg-${l}" hidden></div></div></div>
   </div>
   <div class="sale">
     <div class="card">
@@ -309,6 +308,7 @@ function buildSalePane(l) {
     <aside class="card checkout">
       <div class="editbar row between" id="ed-${l}" hidden><b id="edt-${l}"></b><button class="btn small" id="edx-${l}">Cancelar edição</button></div>
       <div class="row between"><span class="lbl">Moeda da venda</span><div class="seg" id="cur-${l}"><button data-c="USD">US$</button><button data-c="BRL">R$</button></div></div>
+      <div id="payw-${l}"><span class="lbl">Pagamento</span><div class="pays" id="pay-${l}" style="margin-top:6px">${PAYS.map(p => `<button data-p="${p}">${p}</button>`).join('')}</div></div>
       <div><span class="lbl">Total</span><div class="total" id="tot-${l}">—</div><div class="equiv" id="eq-${l}"></div></div>
       ${l === 'PY' ? `<label class="envsw" id="envw-${l}"><input type="checkbox" id="env-${l}"><span><b>Nota enviada p/ estoque São Paulo</b><small>As unidades saem do Paraguay e entram no estoque de São Paulo, sem registrar venda.</small></span></label>
       <div class="envbox" id="envb-${l}" hidden>
@@ -358,6 +358,31 @@ function buildSalePane(l) {
   q.onblur = () => setTimeout(() => { sg.hidden = true; all = false; }, 150);
   sg.onmousedown = e => e.preventDefault();
   sg.onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i); };
+  // customer field: names that start with what was typed (then names that contain it); the arrow lists all
+  const ci = $('#cli-' + l), csg = $('#csg-' + l); let ch = [], chi = 0, call = false;
+  const drawCli = () => {
+    const t = ci.value.trim().toLowerCase(), A = (S.customers || []).slice().sort((a, b) => a.nome.localeCompare(b.nome));
+    if (!t && !call) { csg.hidden = true; ch = []; return; }
+    ch = !t ? A : A.filter(x => x.nome.toLowerCase().startsWith(t) || x.nome.toLowerCase().split(/\s+/).some(w => w.startsWith(t)) || (x.telefone || '').replace(/\D/g, '').includes(t.replace(/\D/g, '') || '§'));
+    if (!call) ch = ch.slice(0, 8);
+    chi = Math.min(chi, Math.max(ch.length - 1, 0));
+    csg.innerHTML = ch.length ? ch.map((x, i) => `<button data-i="${i}" class="${i === chi ? 'on' : ''}"><span>${esc(x.nome)}</span><span class="hint">${esc([x.telefone, x.cidade].filter(Boolean).join(' · '))}</span></button>`).join('') : `<div class="empty">${t ? 'Nenhum cliente com esse nome. Ele fica só nesta venda.' : 'Nenhum cliente cadastrado.'}</div>`;
+    csg.hidden = false;
+  };
+  const cpick = i => { if (ch[i]) ci.value = ch[i].nome; csg.hidden = true; call = false; chi = 0; };
+  ci.oninput = () => { chi = 0; drawCli(); };
+  ci.onkeydown = e => {
+    if (csg.hidden) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); chi = Math.min(chi + 1, ch.length - 1); drawCli(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); chi = Math.max(chi - 1, 0); drawCli(); }
+    else if (e.key === 'Enter') { e.preventDefault(); cpick(chi); }
+    else if (e.key === 'Escape') { csg.hidden = true; call = false; }
+  };
+  ci.onblur = () => setTimeout(() => { csg.hidden = true; call = false; }, 150);
+  csg.onmousedown = e => e.preventDefault();
+  csg.onclick = e => { const b = e.target.closest('button'); if (b) cpick(+b.dataset.i); };
+  $('#clt-' + l).onmousedown = e => e.preventDefault();
+  $('#clt-' + l).onclick = () => { call = csg.hidden || !call; chi = 0; if (call) { ci.value = ''; drawCli(); ci.focus(); } else csg.hidden = true; };
   $('#cur-' + l).onclick = e => {
     const b = e.target.closest('button'); if (!b || b.dataset.c === c.cur) return;
     if (c.items.length && !S.rate) return toast('Defina a cotação do dólar antes de trocar a moeda.', true);
