@@ -296,13 +296,13 @@ function buildSalePane(l) {
   const c = S.carts[l];
   $('#pane-' + l).innerHTML = `
   <div class="card salehead" id="sh-${l}">
-    <label class="field" id="cliw-${l}"><span class="lbl">Cliente</span><input type="text" id="cli-${l}" list="dlCli" autocomplete="off" placeholder="Nome ou telefone (opcional)"></label>
-    <div id="payw-${l}"><span class="lbl">Forma de pagamento</span><div class="pays" id="pay-${l}">${PAYS.map(p => `<button data-p="${p}">${p}</button>`).join('')}</div></div>
+    <label class="field" id="cliw-${l}"><span class="lbl">Cliente (opcional)</span><input type="text" id="cli-${l}" list="dlCli" autocomplete="off" placeholder="Nome ou telefone"></label>
+    <div id="payw-${l}"><span class="lbl">Pagamento</span><div class="pays" id="pay-${l}">${PAYS.map(p => `<button data-p="${p}">${p}</button>`).join('')}</div></div>
   </div>
   <div class="sale">
     <div class="card">
       <span class="lbl">Produto</span>
-      <div class="search pfield"><input type="text" id="q-${l}" autocomplete="off" placeholder="Código ou nome do produto"><button type="button" class="pf-list" id="pt-${l}" aria-label="Ver produtos disponíveis"><span id="pc-${l}"><span class="pf-t">Disponíveis</span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="sugg" id="sg-${l}" hidden></div></div>
+      <div class="search pfield"><input type="text" id="q-${l}" autocomplete="off" placeholder="Código ou nome do produto e Enter"><button type="button" class="pf-list" id="pt-${l}" aria-label="Ver produtos disponíveis"><span id="pc-${l}"><span class="pf-t">Produtos em estoque</span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="sugg" id="sg-${l}" hidden></div></div>
       <div class="tablewrap"><table class="cart"><thead><tr><th>Produto</th><th class="r">Qtd</th><th class="r">Preço un.</th><th class="r">Subtotal</th><th></th></tr></thead><tbody id="cart-${l}"></tbody></table></div>
       <div class="empty" id="ce-${l}">Digite o código ou o nome do produto e tecle Enter. Se o produto não estiver cadastrado, ele entra como item avulso e você informa o preço.</div>
     </div>
@@ -333,7 +333,7 @@ function buildSalePane(l) {
     sg.classList.toggle('all', all);
     if (!t) {
       // the full list of products with stock in this store, inside the same field
-      hits = S.products.filter(p => stockOf(p, l) > 0).sort((a, b) => a.nome.localeCompare(b.nome));
+      hits = S.products.filter(p => stockOf(p, l) > 0);
       hi = Math.min(hi, Math.max(hits.length - 1, 0));
       sg.innerHTML = hits.length ? hits.map((p, i) => suggRow(p, i)).join('') : '<div class="empty">Nenhum produto em estoque nesta loja.</div>';
       sg.hidden = false; return;
@@ -513,7 +513,7 @@ document.addEventListener('click', async e => {
 function fillPick(l) {
   const el = $('#pc-' + l); if (!el) return;
   const n = S.products.filter(p => stockOf(p, l) > 0).length;
-  el.innerHTML = n ? `<span class="pf-t">Disponíveis </span>(${n})` : 'Sem estoque';
+  el.innerHTML = n ? `<span class="pf-t">Produtos em estoque </span>(${n})` : 'Nenhum em estoque';
 }
 function renderSaleData(l) {
   fillPick(l);

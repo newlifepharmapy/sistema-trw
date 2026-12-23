@@ -717,7 +717,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .salehead .pays{margin-top:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .sale > .card > .lbl{display:block;margin-bottom:6px}
 .pfield{position:relative;margin-bottom:14px}
-.pfield input{width:100%;padding-right:150px}
+.pfield input{width:100%;padding-right:210px}
 .pf-list{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:6px;border:0;border-left:1px solid var(--line);background:none;color:var(--muted);font-size:.82rem;font-weight:600;padding:6px 10px;border-radius:0 8px 8px 0;cursor:pointer}
 .pf-list:hover{color:var(--fg)}
 .pfield .sugg{max-height:min(420px,60vh);overflow-y:auto;-webkit-overflow-scrolling:touch}
