@@ -634,3 +634,11 @@ img.mark{display:block;background:#000;padding:0;object-fit:cover;box-shadow:0 0
   .total{font-size:1.9rem}
   .side-foot .btn.ghost{padding:9px 10px}
 }
+/* Vendas Paraguay: "Nota enviada p/ estoque São Paulo" */
+.envsw{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px dashed var(--line-2);border-radius:var(--r-sm,8px);cursor:pointer;transition:background .12s,border-color .12s}
+.envsw input{width:17px;height:17px;margin-top:2px;flex:none;accent-color:var(--sp)}
+.envsw b{display:block;font-size:.86rem}
+.envsw small{display:block;color:var(--muted);font-size:.74rem;line-height:1.35;margin-top:2px}
+.envsw:hover{border-color:var(--sp)}
+.envsw.on{border-style:solid;border-color:var(--sp);background:var(--sp-soft)}
+.envbox{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:var(--r-sm,8px);background:var(--sp-soft);border:1px solid color-mix(in srgb,var(--sp) 20%,transparent)}

@@ -235,6 +235,8 @@ alter table products add column if not exists foto_ts bigint;
 create table if not exists product_photos (product_id int primary key references products(id) on delete cascade, mime text not null, data bytea not null);
 alter table quotes add column if not exists origem text not null default 'sistema';
 alter table quotes add column if not exists contato text not null default '';
+alter table transfers add column if not exists moeda text not null default 'USD';
+alter table transfers add column if not exists cotacao numeric;
 -- categories shown as tabs in the online shop; each product belongs to at most one
 create table if not exists shop_categories (id serial primary key, nome text not null, ordem int not null default 0, ativo boolean not null default true);
 alter table products add column if not exists categoria_id int references shop_categories(id) on delete set null;

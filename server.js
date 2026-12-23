@@ -97,7 +97,7 @@ const pubUser = u => ({ id: u.id, login: u.login, nome: u.nome, papel: u.papel, 
 // lote/validade of a product = its lot that expires first among those in stock
 const mapProduct = (p, lots = []) => ({ id: p.id, codigo: p.codigo, nome: p.nome, grupo: p.grupo, marca: p.marca, lotes: lots, lote: lots[0]?.lote || '', validade: lots[0]?.validade || '', custo: p.custo, custoSp: p.custo_sp, precoUsd: p.preco_usd, precoBrl: p.preco_brl, estoque: { PY: p.estoque_py, SP: p.estoque_sp }, descricao: p.descricao || '', lojaOculto: !!p.loja_oculto, foto: p.foto_ts || null, categoriaId: p.categoria_id || null, lojaPreco: { PY: +p.loja_preco_usd || 0, SP: +p.loja_preco_brl || 0 } });
 const mapQuote = q => ({ id: q.id, loja: q.loja, data: q.data, ts: q.ts, moeda: q.moeda, cliente: q.cliente, obs: q.obs, validade: q.validade || '', itens: q.itens, subtotal: q.subtotal == null ? q.total : q.subtotal, fretePct: q.frete_pct, freteValor: q.frete_valor, freteiro: q.freteiro, total: q.total, cotacao: q.cotacao, vendedorNome: q.vendedor_nome, status: q.status, vendaId: q.venda_id, origem: q.origem || 'sistema', contato: q.contato || '' });
-const mapTransfer = t => ({ id: t.id, data: t.data, ts: t.ts, itens: t.itens, subtotal: t.subtotal, fretePct: t.frete_pct, freteValor: t.frete_valor, freteiro: t.freteiro, total: t.total, criadoPor: t.criado_por, cancelada: t.cancelada, canceladaPor: t.cancelada_por });
+const mapTransfer = t => ({ id: t.id, data: t.data, ts: t.ts, itens: t.itens, subtotal: t.subtotal, fretePct: t.frete_pct, freteValor: t.frete_valor, freteiro: t.freteiro, total: t.total, moeda: t.moeda, cotacao: t.cotacao, criadoPor: t.criado_por, cancelada: t.cancelada, canceladaPor: t.cancelada_por });
 const mapSale = s => ({ id: s.id, loja: s.loja, data: s.data, ts: s.ts, moeda: s.moeda, total: s.total, cotacao: s.cotacao, pagamento: s.pagamento, cliente: s.cliente, itens: s.itens, custoUsd: s.custo_usd, vendedorId: s.vendedor_id, vendedorNome: s.vendedor_nome, cancelada: s.cancelada, canceladaPor: s.cancelada_por });
 const mapPurchase = p => ({ id: p.id, data: p.data, ts: p.ts, fornecedor: p.fornecedor, loja: p.loja, moeda: p.moeda, itens: p.itens, subtotal: p.subtotal, fretePct: p.frete_pct, freteValor: p.frete_valor, freteiro: p.freteiro, total: p.total, cotacao: p.cotacao, pagamento: p.pagamento, criadoPor: p.criado_por, cancelada: p.cancelada, canceladaPor: p.cancelada_por });
 const mapImport = i => ({ id: i.id, ref: i.ref, fornecedor: i.fornecedor, origem: i.origem, data: i.data, eta: i.eta || '', status: i.status, itens: i.itens, custos: i.custos, recebida: i.recebida, recebidaEm: i.recebida_em, recebidaPor: i.recebida_por, custoTotal: i.custo_total, ts: i.ts, criadoPor: i.criado_por, cancelada: i.cancelada, canceladaPor: i.cancelada_por });
@@ -922,11 +922,15 @@ app.post('/api/transfers', auth, need('compras'), h(async (req, res) => {
       const parts = await takeLots(c, p.id, 'PY', qtd, prefOf(i));
       for (const part of parts) await addLot(c, p.id, 'SP', part.lote, part.validade, part.qtd, part.fornecedor);
       await c.query('update products set estoque_py = estoque_py - $1, estoque_sp = estoque_sp + $1, custo_sp = $2 where id=$3', [qtd, custoSp, p.id]);
-      for (const part of parts) itens.push({ pid: p.id, nome: p.nome, qtd: part.qtd, custo, custoSp, lote: part.lote, validade: part.validade, fornecedor: part.fornecedor });
+      // the price typed in the Vendas Paraguay cart goes on the transfer note (absent for the old Transferência screen)
+      const preco = i.preco != null && num(i.preco) >= 0 ? r2(num(i.preco)) : undefined;
+      for (const part of parts) itens.push({ pid: p.id, nome: p.nome, qtd: part.qtd, custo, custoSp, lote: part.lote, validade: part.validade, fornecedor: part.fornecedor, ...(preco != null ? { preco } : {}) });
     }
     const subtotal = r2(itens.reduce((a, i) => a + i.qtd * i.custo, 0)), freteValor = r2(subtotal * fretePct / 100);
-    const r = await c.query(`insert into transfers (data,ts,itens,subtotal,frete_pct,frete_valor,freteiro,total,criado_por) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
-      [isDate(b.data) ? b.data : todayStr(), Date.now(), JSON.stringify(itens), subtotal, fretePct, freteValor, str(b.freteiro), r2(subtotal + freteValor), req.user.nome]);
+    const moeda = b.moeda === 'BRL' ? 'BRL' : 'USD';
+    const { rows: st } = await c.query('select cotacao from settings where id=1');
+    const r = await c.query(`insert into transfers (data,ts,itens,subtotal,frete_pct,frete_valor,freteiro,total,criado_por,moeda,cotacao) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
+      [isDate(b.data) ? b.data : todayStr(), Date.now(), JSON.stringify(itens), subtotal, fretePct, freteValor, str(b.freteiro), r2(subtotal + freteValor), req.user.nome, moeda, st[0] && +st[0].cotacao || null]);
     return r.rows[0];
   });
   bump(); res.json({ ok: true, transfer: mapTransfer(row) });

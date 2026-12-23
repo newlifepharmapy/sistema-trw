@@ -5,7 +5,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOJAS = { PY: { nome: 'Paraguay', cur: 'USD' }, SP: { nome: 'São Paulo', cur: 'BRL' } };
 const PAYS = ['PIX / Transf.', 'USDT', 'EFETIVO'];
-const TITLES = { dash: 'Dashboard', PY: 'Vendas Paraguay', SP: 'Vendas São Paulo', orc: 'Orçamentos', hist: 'Histórico de vendas', cli: 'Clientes', forn: 'Negócios / Fornecedores', tab: 'Tabela WhatsApp', stock: 'Estoque total', stPY: 'Estoque Paraguay', stSP: 'Estoque São Paulo', prod: 'Produtos', buy: 'Compras e entradas', trf: 'Transferência PY → SP', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', bped: 'Pedidos WhatsApp', shop: 'Loja online' };
+const TITLES = { dash: 'Dashboard', PY: 'Vendas Paraguay', SP: 'Vendas São Paulo', orc: 'Orçamentos', hist: 'Histórico de vendas', cli: 'Clientes', forn: 'Negócios / Fornecedores', tab: 'Tabela WhatsApp', stock: 'Estoque total', stPY: 'Estoque Paraguay', stSP: 'Estoque São Paulo', prod: 'Produtos', buy: 'Compras e entradas', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', bped: 'Pedidos WhatsApp', shop: 'Loja online' };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 const S = { v: null, rate: null, settings: null, historico: [], users: [], products: [], sales: [], purchases: [], imports: [], transfers: [], trfItems: [], quotes: [], orcItems: [], me: null, tab: null,
@@ -355,8 +355,14 @@ function buildSalePane(l) {
       <div class="editbar row between" id="ed-${l}" hidden><b id="edt-${l}"></b><button class="btn small" id="edx-${l}">Cancelar edição</button></div>
       <div class="row between"><span class="lbl">Moeda da venda</span><div class="seg" id="cur-${l}"><button data-c="USD">US$</button><button data-c="BRL">R$</button></div></div>
       <div><span class="lbl">Total</span><div class="total" id="tot-${l}">—</div><div class="equiv" id="eq-${l}"></div></div>
-      <div><span class="lbl">Pagamento</span><div class="pays" id="pay-${l}" style="margin-top:6px">${PAYS.map(p => `<button data-p="${p}">${p}</button>`).join('')}</div></div>
-      <label class="field"><span class="lbl">Cliente (opcional)</span><input type="text" id="cli-${l}" list="dlCli" autocomplete="off" placeholder="Nome ou telefone"></label>
+      ${l === 'PY' ? `<label class="envsw" id="envw-${l}"><input type="checkbox" id="env-${l}"><span><b>Nota enviada p/ estoque São Paulo</b><small>As unidades saem do Paraguay e entram no estoque de São Paulo, sem registrar venda.</small></span></label>
+      <div class="envbox" id="envb-${l}" hidden>
+        <label class="field"><span class="lbl">Freteiro</span><input type="text" id="efr-${l}" list="dlFrt" autocomplete="off" placeholder="Nome do freteiro"></label>
+        <div class="fields" style="grid-template-columns:1fr 1fr;gap:10px"><label class="field"><span class="lbl">Frete (%)</span><input type="number" id="efp-${l}" min="0" step="0.01" placeholder="Ex.: 8"></label><label class="field"><span class="lbl" id="efvl-${l}">Frete (valor)</span><input type="number" id="efv-${l}" min="0" step="0.01" placeholder="Ex.: 25"></label></div>
+        <div class="hint" id="efh-${l}">A mesma % do frete é somada ao custo de cada produto em São Paulo.</div>
+      </div>` : ''}
+      <div id="payw-${l}"><span class="lbl">Pagamento</span><div class="pays" id="pay-${l}" style="margin-top:6px">${PAYS.map(p => `<button data-p="${p}">${p}</button>`).join('')}</div></div>
+      <label class="field" id="cliw-${l}"><span class="lbl">Cliente (opcional)</span><input type="text" id="cli-${l}" list="dlCli" autocomplete="off" placeholder="Nome ou telefone"></label>
       <button class="btn primary go" id="go-${l}">Registrar venda</button>
       <div class="hint">Atalhos: <span class="kbd">Enter</span> adiciona produto · <span class="kbd">F2</span> registra a venda</div>
     </aside>
@@ -364,7 +370,8 @@ function buildSalePane(l) {
   <div class="card">
     <div class="row between"><h2>Vendas de hoje · ${LOJAS[l].nome}</h2><div class="row" id="ts-${l}"></div></div>
     <div class="tablewrap" id="today-${l}"></div>
-  </div>`;
+  </div>
+  ${l === 'PY' ? `<div class="card" id="envc-${l}"><div class="row between"><h2>Notas enviadas p/ estoque São Paulo</h2><div class="row" id="ens-${l}"></div></div><div class="tablewrap" id="envl-${l}"></div></div>` : ''}`;
   $('#edx-' + l).onclick = () => saleEditEnd(l);
   $('#pl-' + l).onchange = e => { const p = S.products.find(x => x.id === +e.target.value); e.target.value = ''; if (p) { addToCart(l, p); $('#q-' + l).focus(); } };
   const q = $('#q-' + l), sg = $('#sg-' + l); let hits = [], hi = 0;
@@ -395,6 +402,12 @@ function buildSalePane(l) {
   };
   $('#pay-' + l).onclick = e => { const b = e.target.closest('button'); if (b) { c.pay = b.dataset.p; renderCart(l); } };
   $('#go-' + l).onclick = () => finishSale(l);
+  if ($('#env-' + l)) {
+    $('#env-' + l).onchange = e => { c.env = e.target.checked; renderCart(l); };
+    $('#efr-' + l).oninput = e => { c.freteiro = e.target.value; };
+    $('#efp-' + l).oninput = e => { c.fretePct = Math.max(0, +e.target.value || 0); const sub = cartSub(c); $('#efv-' + l).value = c.fretePct && sub ? r2(sub * c.fretePct / 100) : ''; renderTotals(l); };
+    $('#efv-' + l).oninput = e => { const v = Math.max(0, +e.target.value || 0), sub = cartSub(c); c.fretePct = sub ? Math.round(v / sub * 1e4) / 100 : 0; $('#efp-' + l).value = c.fretePct || ''; renderTotals(l); };
+  }
   const cart = $('#cart-' + l);
   cart.addEventListener('input', e => {
     const it = c.items[+e.target.dataset.i]; if (!it) return;
@@ -421,7 +434,10 @@ function renderCart(l) {
   $$('#pay-' + l + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === c.pay));
   $('#ce-' + l).hidden = c.items.length > 0;
   $('#ed-' + l).hidden = !c.editId; $('#edt-' + l).textContent = c.editId ? `Editando a venda nº ${c.editId}` : '';
-  $('#go-' + l).textContent = c.editId ? 'Salvar alterações' : 'Registrar venda';
+  const env = isEnv(c, l);
+  if ($('#env-' + l)) { $('#envw-' + l).hidden = !!c.editId || !can('compras'); $('#envc-' + l).hidden = !can('compras'); $('#env-' + l).checked = env; $('#envb-' + l).hidden = !env; $('#envw-' + l).classList.toggle('on', env); }
+  $('#payw-' + l).hidden = env; $('#cliw-' + l).hidden = env;
+  $('#go-' + l).textContent = c.editId ? 'Salvar alterações' : env ? 'Enviar para estoque São Paulo' : 'Registrar venda';
   $('#cart-' + l).innerHTML = c.items.map((it, i) => `<tr><td>${it.codigo ? `<span class="num hint">${esc(it.codigo)}</span> ` : ''}${esc(it.nome)}${it.pid ? '' : ' <span class="pill">avulso</span>'}${lotPick(it, l, i)}</td>
     <td class="r"><input class="q" type="number" min="0" step="1" value="${it.qtd}" data-i="${i}" data-f="q" aria-label="Quantidade"></td>
     <td class="r"><input type="number" min="0" step="0.01" value="${it.preco}" data-i="${i}" data-f="p" aria-label="Preço unitário"></td>
@@ -441,10 +457,13 @@ function lotPick(it, l, i) {
   const venc = shown.validade && daysTo(shown.validade) < 0 ? ' <span class="pill bad">vencido</span>' : '';
   return `<div class="hint lotpick"><select data-i="${i}" data-f="lot" aria-label="Lote"><option value="">${esc(lotName(L[0]))} (vence primeiro)</option>${opts.map(o => `<option value="${esc(o.k)}" ${o.k === it.lk ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select>${venc}</div>`;
 }
+const cartSub = c => c.items.reduce((s, i) => s + i.qtd * i.preco, 0);
+const isEnv = (c, l) => !!(c.env && !c.editId && $('#env-' + l) && can('compras'));
 function renderTotals(l) {
-  const c = S.carts[l], tot = c.items.reduce((s, i) => s + i.qtd * i.preco, 0), o = c.cur === 'USD' ? 'BRL' : 'USD';
+  const c = S.carts[l], env = isEnv(c, l), sub = cartSub(c), fv = env ? r2(sub * (c.fretePct || 0) / 100) : 0, tot = sub + fv, o = c.cur === 'USD' ? 'BRL' : 'USD';
+  if (env) { $('#efvl-' + l).textContent = `Frete (${c.cur === 'BRL' ? 'R$' : 'US$'})`; if (document.activeElement !== $('#efv-' + l)) $('#efv-' + l).value = c.fretePct && sub ? r2(sub * c.fretePct / 100) : ''; $('#efh-' + l).textContent = c.fretePct ? `Mercadoria ${fm(sub, c.cur)} + frete ${nNum(c.fretePct)}% ${fm(fv, c.cur)}. A mesma % é somada ao custo de cada produto em São Paulo.` : 'A mesma % do frete é somada ao custo de cada produto em São Paulo.'; }
   $('#tot-' + l).textContent = fm(tot, c.cur);
-  $('#eq-' + l).innerHTML = esc(S.rate ? '≈ ' + fm(conv(tot, c.cur, o), o) : 'Cotação não definida') + (can('lucro') && c.items.length ? '<br>' + esc(expProfit(c.items, l, c.cur).txt) : '');
+  $('#eq-' + l).innerHTML = esc(S.rate ? '≈ ' + fm(conv(tot, c.cur, o), o) : 'Cotação não definida') + (can('lucro') && c.items.length && !env ? '<br>' + esc(expProfit(c.items, l, c.cur).txt) : '');
   $('#go-' + l).disabled = !c.items.length || !S.rate || S.saving;
 }
 async function finishSale(l) {
@@ -453,12 +472,44 @@ async function finishSale(l) {
   if (!items.length) return toast('Adicione pelo menos um produto.', true);
   if (!S.rate) return toast('Defina a cotação do dólar antes de vender.', true);
   if (items.some(i => !(i.preco > 0))) return toast('Há item sem preço. Informe o preço antes de registrar.', true);
+  if (isEnv(c, l)) return sendToSP(l, items);
   S.saving = true; renderTotals(l);
   const r = await act(() => api(c.editId ? '/sales/' + c.editId : '/sales', c.editId ? 'PUT' : 'POST', { loja: l, moeda: c.cur, pagamento: c.pay, cliente: $('#cli-' + l).value, orcamentoId: c.quoteId || null, itens: items.map(i => ({ pid: i.pid, nome: i.nome, qtd: i.qtd, preco: i.preco, lotePref: i.lk ? (([lote, validade]) => ({ lote, validade }))(JSON.parse(i.lk)) : null })) }));
   S.saving = false;
   if (r) { if (c.editId) toast('Venda alterada e estoque corrigido.'); c.items = []; c.quoteId = null; c.editId = null; $('#cli-' + l).value = ''; renderCart(l); $('#q-' + l).focus(); askDoc(r.sale, () => $('#q-' + l).focus()); }
   renderTotals(l);
 }
+// "Nota enviada p/ estoque São Paulo": the cart becomes a transfer PY → SP with the freight %, and its note can be printed or sent
+async function sendToSP(l, items) {
+  const c = S.carts[l];
+  const av = items.find(i => !i.pid); if (av) return toast(`“${av.nome}” é item avulso. Só produtos cadastrados podem ir para o estoque de São Paulo.`, true);
+  if ((c.fretePct || 0) > 100) return toast('Frete acima de 100%. Confira a porcentagem.', true);
+  S.saving = true; renderTotals(l);
+  const r = await act(() => api('/transfers', 'POST', { moeda: c.cur, freteiro: c.freteiro || '', fretePct: c.fretePct || 0, itens: items.map(i => ({ pid: i.pid, qtd: i.qtd, preco: i.preco, lotePref: i.lk ? (([lote, validade]) => ({ lote, validade }))(JSON.parse(i.lk)) : null })) }), 'Nota enviada. Estoque movido para São Paulo.');
+  S.saving = false;
+  if (r) { c.items = []; c.env = false; c.fretePct = 0; c.freteiro = ''; ['efr', 'efp', 'efv'].forEach(k => $(`#${k}-${l}`).value = ''); renderCart(l); askDoc(envDoc(r.transfer), () => $('#q-' + l).focus()); }
+  renderTotals(l);
+}
+// a transfer as a note: the cart prices when it came from Vendas Paraguay, the cost otherwise
+function envDoc(t) {
+  const priced = (t.itens || []).every(i => i.preco != null), moeda = priced ? (t.moeda || 'USD') : 'USD';
+  const itens = (t.itens || []).map(i => ({ ...i, preco: priced ? +i.preco : +i.custo }));
+  const subtotal = r2(itens.reduce((a, i) => a + i.qtd * i.preco, 0)), pct = +t.fretePct || 0, valor = r2(subtotal * pct / 100);
+  return { kind: 'envio', id: t.id, data: t.data, ts: t.ts, loja: 'PY', moeda, itens, subtotal, total: r2(subtotal + valor), cotacao: +t.cotacao || S.rate, vendedorNome: t.criadoPor, cancelada: t.cancelada, frete: pct || t.freteiro ? { freteiro: t.freteiro, pct, valor } : null };
+}
+function renderEnvList(l) {
+  const el = $('#envl-' + l); if (!el) return;
+  $('#envc-' + l).hidden = !can('compras'); $('#envw-' + l).hidden = !can('compras') || !!S.carts[l].editId; if (!can('compras')) return;
+  const L = S.transfers.slice(0, 60), ok = L.filter(t => !t.cancelada && t.data === today());
+  $('#ens-' + l).innerHTML = `<span class="pill">${ok.length} hoje</span>`;
+  el.innerHTML = L.length ? `<table><thead><tr><th>Data</th><th>Itens</th><th>Freteiro</th><th class="r">Frete</th><th>Enviado por</th><th class="r">Valor da nota</th><th></th></tr></thead><tbody>${L.map(t => { const d = envDoc(t);
+    return `<tr class="${t.cancelada ? 'cancel' : ''}"><td class="num">${fDate(t.data)}<div class="hint">${fTime(t.ts)}</div></td><td style="min-width:260px">${itemLines(d.itens, d.moeda)}</td><td>${esc(t.freteiro || '—')}</td><td class="r num">${nNum(+t.fretePct || 0)}%<div class="hint">${fm(d.frete ? d.frete.valor : 0, d.moeda)}</div></td><td>${esc(t.criadoPor)}</td><td class="r num"><b>${fm(d.total, d.moeda)}</b><div class="hint">${fm(saleIn(d, d.moeda === 'USD' ? 'BRL' : 'USD'), d.moeda === 'USD' ? 'BRL' : 'USD')}</div></td><td class="r" style="white-space:nowrap"><button class="btn small" data-tprint="${t.id}">Imprimir</button> <button class="btn small" data-twa="${t.id}">WhatsApp</button> ${t.cancelada ? '<span class="pill bad">cancelada</span>' + (can('excluir') ? ` <button class="btn small danger" data-delt="${t.id}">Excluir</button>` : '') : can('cancelar') ? `<button class="btn small danger" data-cancelt="${t.id}">Cancelar</button>` : ''}</td></tr>`; }).join('')}</tbody></table>`
+    : '<div class="empty">Nenhuma nota enviada para São Paulo ainda. Marque “Nota enviada p/ estoque São Paulo” ao fechar a nota acima.</div>';
+}
+document.addEventListener('click', e => {
+  const tp = e.target.closest('[data-tprint]'), tw = e.target.closest('[data-twa]'), t = tp || tw ? S.transfers.find(x => x.id === +(tp || tw).dataset[tp ? 'tprint' : 'twa']) : null;
+  if (t) (tp ? printNota : openWa)(envDoc(t));
+});
 // one product per line: quantity, name, lot and the line total
 function itemLines(itens, cur, more) {
   return `<div class="itlist">${(itens || []).map(i => `<div class="it"><div><span class="num">${i.qtd}×</span> ${esc(i.nome)}${i.lote ? ` <span class="hint">lote ${esc(i.lote)}</span>` : ''}${cur && i.preco != null ? `<span class="num hint itv">${fm(i.qtd * i.preco, cur)}</span>` : ''}</div>${more ? more(i) : ''}</div>`).join('')}</div>`;
@@ -509,6 +560,7 @@ function renderSaleData(l) {
   const list = S.sales.filter(s => s.loja === l && s.data === today());
   const ok = list.filter(s => !s.cancelada), cur = LOJAS[l].cur, o = cur === 'USD' ? 'BRL' : 'USD', tot = c => ok.reduce((a, s) => a + (saleIn(s, c) || 0), 0);
   $('#ts-' + l).innerHTML = `<span class="pill">${ok.length} vendas</span><span class="pill ${l.toLowerCase()} num">${fm(tot(cur), cur)}</span><span class="pill num">${fm(tot(o), o)}</span>${can('lucro') ? `<span class="pill num">lucro ${fm(ok.reduce((a, s) => a + saleProfit(s, cur), 0), cur)}</span>` : ''}`;
+  renderEnvList(l);
   $('#today-' + l).innerHTML = list.length ? `<table>${saleHead()}<tbody>${list.map(s => saleRow(s)).join('')}</tbody></table>` : '<div class="empty">Nenhuma venda hoje nesta loja ainda.</div>';
 }
 
@@ -773,6 +825,7 @@ function fillGM(gSel, mSel) {
 }
 const gmMatch = (p, gSel, mSel) => (!gSel || !gSel.value || gOf(p) === gSel.value) && (!mSel || !mSel.value || mOf(p) === mSel.value);
 function fillDatalists() {
+  $('#dlFrt').innerHTML = [...new Set([...S.transfers, ...S.purchases].map(x => (x.freteiro || '').trim()).filter(Boolean))].slice(0, 80).map(n => `<option value="${esc(n)}">`).join('');
   $('#dlCli').innerHTML = (S.customers || []).map(c => `<option value="${esc(c.nome)}">${esc([c.telefone, c.cidade].filter(Boolean).join(' · '))}</option>`).join('');
   const fs = [...new Set(S.purchases.flatMap(p => [p.fornecedor, ...(p.itens || []).map(i => i.fornecedor)]).concat(S.products.flatMap(p => (p.lotes || []).map(x => x.fornecedor))).map(x => (x || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   $('#dlFor').innerHTML = fs.map(x => `<option value="${esc(x)}">`).join('');
@@ -1223,12 +1276,13 @@ function notaText(s) {
   if (cfg.endereco) wrap(cfg.endereco, NW).forEach(x => L.push(center(x)));
   if (cfg.telefone) L.push(center('Tel.: ' + cfg.telefone));
   L.push(dbl);
-  const buy = s.kind === 'compra', orc = s.kind === 'orcamento';
-  L.push(padR((buy ? 'NOTA DE ENTRADA No ' : orc ? 'ORCAMENTO No ' : 'NOTA DE VENDA No ') + String(s.id).padStart(6, '0'), 34) + padL(fDate(s.data) + ' ' + fTime(s.ts), NW - 34));
-  L.push(padR((buy ? 'Destino: ' : 'Loja: ') + LOJAS[s.loja].nome, 34) + padL((buy ? 'Registrado por: ' : 'Vendedor: ') + s.vendedorNome, NW - 34));
+  const buy = s.kind === 'compra', orc = s.kind === 'orcamento', env = s.kind === 'envio';
+  if (env) L.push(center('NOTA ENVIADA P/ ESTOQUE SAO PAULO'));
+  L.push(padR((buy ? 'NOTA DE ENTRADA No ' : orc ? 'ORCAMENTO No ' : env ? 'NOTA DE ENVIO No ' : 'NOTA DE VENDA No ') + String(s.id).padStart(6, '0'), 34) + padL(fDate(s.data) + ' ' + fTime(s.ts), NW - 34));
+  L.push(padR(env ? 'Origem: Paraguay > Destino: Sao Paulo' : (buy ? 'Destino: ' : 'Loja: ') + LOJAS[s.loja].nome, 40) + padL((buy || env ? 'Registrado por: ' : 'Vendedor: ') + s.vendedorNome, NW - 40));
   if (s.cliente) L.push(padR((buy ? 'Fornecedor: ' : 'Cliente: ') + s.cliente, NW));
   if (orc && s.validadeOrc) L.push(padR('Valido ate: ' + fDate(s.validadeOrc), NW));
-  if (s.cancelada) L.push(center(orc ? '*** ORCAMENTO CANCELADO ***' : '*** VENDA CANCELADA ***'));
+  if (s.cancelada) L.push(center(orc ? '*** ORCAMENTO CANCELADO ***' : env ? '*** ENVIO CANCELADO ***' : '*** VENDA CANCELADA ***'));
   L.push(sep);
   // Qtd(5) Descricao(25) Lote(9) Venc(7) Unit(9) Total(10), one space between columns;
   // without the lot, the description takes the lot and expiry columns and lines of one product at one price join
@@ -1256,8 +1310,8 @@ function notaText(s) {
   L.push(padL('Cambio do dia: R$ ' + rate, NW));
   L.push(dbl);
   if (orc && s.obs) wrap('Obs.: ' + s.obs, NW).forEach(x => L.push(x));
-  if (!buy) (cfg.rodape ? wrap(cfg.rodape, NW) : ['Obrigado pela preferencia!']).forEach(x => L.push(center(x)));
-  L.push(center(buy ? 'Documento interno de entrada de estoque' : orc ? 'Orcamento sujeito a disponibilidade de estoque' : 'Documento sem valor fiscal'));
+  if (!buy && !env) (cfg.rodape ? wrap(cfg.rodape, NW) : ['Obrigado pela preferencia!']).forEach(x => L.push(center(x)));
+  L.push(center(buy ? 'Documento interno de entrada de estoque' : env ? 'Documento interno de transferencia de estoque' : orc ? 'Orcamento sujeito a disponibilidade de estoque' : 'Documento sem valor fiscal'));
   return L.join('\n');
 }
 function printNota(s) {
@@ -1291,7 +1345,7 @@ async function notaImage(s) {
   try { await Promise.all([document.fonts.load(`15px ${fam}`), document.fonts.load(`600 15px ${fam}`)]); } catch (e) {}
   // same text and layout as the printed note, so both read the same way
   const cfg = (S.settings?.nota || {})[s.loja] || {};
-  const lines = notaText(s).split('\n').map((t, i) => ({ t: t.replace(/\s+$/, ''), b: (i === 0 && cfg.empresa) || /NOTA DE (VENDA|ENTRADA)|ORCAMENTO No|Valor total em/.test(t), red: /(VENDA|ORCAMENTO) CANCELADO?/.test(t) }));
+  const lines = notaText(s).split('\n').map((t, i) => ({ t: t.replace(/\s+$/, ''), b: (i === 0 && cfg.empresa) || /NOTA DE (VENDA|ENTRADA|ENVIO)|NOTA ENVIADA|ORCAMENTO No|Valor total em/.test(t), red: /(VENDA|ORCAMENTO|ENVIO) CANCELADO?/.test(t) }));
   const k = 2, fs = 15, pad = 28;
   const cv = document.createElement('canvas'), x = cv.getContext('2d');
   x.font = `${fs}px ${fam}`; const cw = x.measureText('M').width;
@@ -1317,7 +1371,7 @@ const purchaseDoc = p => ({ kind: 'compra', id: p.id, loja: p.loja, data: p.data
 let doneDoc = null, doneAfter = null;
 function askDoc(doc, after) {
   doneDoc = doc; doneAfter = after || null;
-  $('#doneTitle').textContent = doc.kind === 'compra' ? 'Entrada registrada' : doc.kind === 'orcamento' ? 'Orçamento salvo' : 'Venda registrada';
+  $('#doneTitle').textContent = doc.kind === 'compra' ? 'Entrada registrada' : doc.kind === 'envio' ? 'Nota enviada p/ estoque São Paulo' : doc.kind === 'orcamento' ? 'Orçamento salvo' : 'Venda registrada';
   $('#doneTotal').textContent = fm(doc.total, doc.moeda);
   $('#doneLote').checked = notaLote();
   $('#doneModal').hidden = false; $('#donePrint').focus();
@@ -1346,12 +1400,12 @@ function intlPhone(t, loja) {
   return d;
 }
 let waSale = null, waPic = null;
-const waName = s => `${s.kind === 'compra' ? 'entrada' : s.kind === 'orcamento' ? 'orcamento' : 'nota'}-${String(s.id).padStart(6, '0')}.png`;
+const waName = s => `${s.kind === 'compra' ? 'entrada' : s.kind === 'orcamento' ? 'orcamento' : s.kind === 'envio' ? 'envio-sp' : 'nota'}-${String(s.id).padStart(6, '0')}.png`;
 async function openWa(s) {
   if (!s) return;
   waSale = s; $('#waLote').checked = notaLote(); waPic = await notaImage(s);
   $('#waImg').src = waPic.url;
-  $('#waPhone').value = s.kind === 'compra' ? '' : intlPhone(s.cliente, s.loja);
+  $('#waPhone').value = s.kind === 'compra' || s.kind === 'envio' ? '' : intlPhone(s.cliente, s.loja);
   const file = new File([waPic.blob], waName(s), { type: 'image/png' });
   $('#waShare').hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
   $('#waModal').hidden = false; $('#waPhone').focus();
