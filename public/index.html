@@ -2,18 +2,19 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GOAT - Global Operations &amp; Advanced Trade</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
 <!-- installable on the phone home screen (iPhone: Compartilhar > Adicionar à Tela de Início) -->
-<link rel="manifest" href="/manifest.webmanifest?v=20261223">
+<link rel="manifest" href="/manifest.webmanifest?v=20261223b">
 <link rel="apple-touch-icon" href="/goat-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GOAT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#0b0f15">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161d" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/app.css">
@@ -639,6 +640,13 @@
 <datalist id="dlCli"></datalist><datalist id="dlFrt"></datalist><datalist id="dlGrupo"></datalist><datalist id="dlFor"></datalist><datalist id="dlMarca"></datalist>
 <div id="toastHost"></div>
 <div id="printArea" aria-hidden="true"></div>
+<nav class="tabbar" id="tabbar" aria-label="Navegação rápida">
+  <button data-tab="dash" data-grp="dash"><svg class="ic"><use href="#i-dash"/></svg><span>Início</span></button>
+  <button data-tab="PY" data-grp="PY"><i class="ic flag-py"></i><span>Vendas PY</span></button>
+  <button data-tab="SP" data-grp="SP"><i class="ic flag-br"></i><span>Vendas SP</span></button>
+  <button data-tab="stock" data-grp="stk"><svg class="ic"><use href="#i-stock"/></svg><span>Estoque</span></button>
+  <button data-tab="menu"><svg class="ic"><use href="#i-menu"/></svg><span>Menu</span></button>
+</nav>
 <div class="ptr" id="ptr" aria-hidden="true"><span><svg class="ic"><use href="#i-reload"/></svg></span></div>
 <script src="/app.js"></script>
 </body>

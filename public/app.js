@@ -204,7 +204,15 @@ function applyPerms() {
   $$('[data-perm]').forEach(el => el.hidden = !can(el.dataset.perm));
   $$('#nav button').forEach(b => { b.hidden = !allowedTab(b.dataset.tab); });
   $$('#nav .nav-g').forEach(g => { g.hidden = !g.querySelector('button:not([hidden])'); });
+  $$('#tabbar [data-grp]').forEach(b => { b.hidden = !allowedTab(b.dataset.tab); });
 }
+// phone and foldable bottom bar: the most used screens plus the full menu
+const TB_GRP = { stock: 'stk', stPY: 'stk', stSP: 'stk', prod: 'stk', buy: 'stk', imp: 'stk', dash: 'dash', PY: 'PY', SP: 'SP' };
+$('#tabbar').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab === 'menu') { $('#app').classList.toggle('nav-open'); return; }
+  $('#app').classList.remove('nav-open'); show(b.dataset.tab); scrollTo({ top: 0, behavior: 'smooth' });
+};
 $('#nav').onclick = e => { const b = e.target.closest('button'); if (b) { show(b.dataset.tab); $('#app').classList.remove('nav-open'); } };
 $('#menuBtn').onclick = () => $('#app').classList.toggle('nav-open');
 // Refresh button in the header and pull-down-to-refresh on phones. It reloads the data from the
@@ -267,6 +275,7 @@ function show(t) {
   if (!allowedTab(t)) return;
   S.tab = t; ls.set('trw_tab', t);
   $$('#nav button').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $$('#tabbar [data-grp]').forEach(b => b.dataset.grp === TB_GRP[t] ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $$('.pane').forEach(p => p.hidden = p.id !== 'pane-' + t);
   $('#pageTitle').textContent = TITLES[t];
   { const g = $(`#nav [data-tab="${t}"]`)?.closest('.nav-g')?.firstElementChild; $('#pageCrumb').textContent = g ? 'GOAT  /  ' + g.textContent : 'GOAT'; }
