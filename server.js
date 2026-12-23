@@ -165,6 +165,16 @@ app.post('/api/setup', h(async (req, res) => {
 }));
 app.post('/api/logout', (req, res) => req.session.destroy(() => { res.clearCookie('trw.sid'); res.json({ ok: true }); }));
 app.get('/api/me', auth, (req, res) => res.json({ user: pubUser(req.user) }));
+// full copy of the data, downloaded to the supervisor's own computer (sessions, WhatsApp keys and the session secret stay out)
+app.get('/api/backup', auth, need('usuarios'), h(async (req, res) => {
+  const { rows: t } = await pool.query(`select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name not in ('sessions','bot_auth','app_secrets') order by 1`);
+  const out = { sistema: 'GOAT', geradoEm: new Date().toISOString(), contagem: {}, tabelas: {} };
+  for (const { table_name: n } of t) { const { rows } = await pool.query(`select * from "${n}"`); out.tabelas[n] = rows; out.contagem[n] = rows.length; }
+  const d = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Disposition', `attachment; filename="goat-backup-${d}.json"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(out);
+}));
 app.post('/api/me/senha', auth, h(async (req, res) => {
   const atual = String(req.body.atual || ''), nova = String(req.body.nova || '');
   if (!await bcrypt.compare(atual, req.user.senha_hash)) bad('A senha atual está incorreta.');
