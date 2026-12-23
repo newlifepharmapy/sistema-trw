@@ -129,84 +129,28 @@ function showLogin(msg) {
   $('#lPass').value = ''; setTimeout(() => $('#lUser').focus(), 30);
   loginFx();
 }
-/* login keypad: digits typed by tapping; on touch screens the phone keyboard stays closed for the password */
-if (matchMedia('(pointer:coarse)').matches) $('#lPass').setAttribute('inputmode', 'none');
-$('#lKeys').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
-$('#lKeys').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const p = $('#lPass'), k = b.dataset.k;
-  p.value = k === 'c' ? '' : k === 'del' ? p.value.slice(0, -1) : (p.value + b.textContent).slice(0, 32);
-  $('#lErr').hidden = true;
-  if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {}
-};
-/* login background: dark trading screen (candles, price line, trade routes, rate ticker) */
+/* login background: black with a faint flowing gold line and slow gold dust (static when reduced motion) */
 function loginFx() {
-  const tick = $('#loginTick');
-  const fill = rate => {
-    const r = rate ? `<span><b>USD/BRL</b>${rate.toFixed(2).replace('.', ',')} <span class="up">▲</span></span>` : '';
-    const words = ['<span><b>PY</b>⇄ <b>SP</b></span>', '<span><b>USD</b>US$</span>', '<span><b>BRL</b>R$</span>', '<span><b>USDT</b>Tether</span>',
-      '<span><b>IMPORT</b><span class="up">▲</span></span>', '<span><b>EXPORT</b><span class="up">▲</span></span>', '<span><b>CIUDAD DEL ESTE</b>⇄ <b>SÃO PAULO</b></span>', '<span><b>GLOBAL</b>OPERATIONS</span>', '<span><b>ADVANCED</b>TRADE</span>'];
-    const one = (r + words.join('')); tick.innerHTML = one + one;
-  };
-  if (!tick.innerHTML) fill(null);
-  fetch('/api/status', { credentials: 'same-origin' }).then(r => r.json()).then(st => fill(st.cotacao)).catch(() => {});
   const cv = $('#loginFx'); if (cv._run) return; cv._run = true;
   const ctx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W = 0, H = 0, dpr = 1, candles = [], line = [], t0 = performance.now(), last = 0, routes = [];
+  let W = 0, H = 0, dust = [], last = 0;
   const rnd = (a, b) => a + Math.random() * (b - a);
-  function seed() {
-    candles = []; let p = 100;
-    for (let i = 0; i < 160; i++) { const o = p, c = o + rnd(-3, 3.2); candles.push({ o, c, h: Math.max(o, c) + rnd(.3, 2.2), l: Math.min(o, c) - rnd(.3, 2.2) }); p = c; }
-    line = []; let q = 50; for (let i = 0; i < 220; i++) { q += rnd(-1.6, 1.7); q = Math.max(15, Math.min(85, q)); line.push(q); }
-    const N = [[.08, .3], [.22, .72], [.4, .2], [.62, .62], [.8, .26], [.93, .7], [.5, .88]];
-    routes = [[0, 2], [2, 4], [1, 3], [3, 5], [4, 5], [0, 1], [6, 3], [2, 3]].map(([a, b]) => ({ a: N[a], b: N[b], s: rnd(0, 1), v: rnd(.05, .11) }));
-    routes.nodes = N;
+  function size() { const d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+    dust = Array.from({ length: Math.round(W * H / 26000) }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(.4, 1.3), v: rnd(4, 12), a: rnd(.15, .55), p: rnd(0, 6.3) })); }
+  function wave(t, k, amp, y0, alpha, w) {
+    ctx.beginPath();
+    for (let x = -10; x <= W + 10; x += 8) { const y = y0 + Math.sin(x / (W / 2.2) + t * .18 * k) * amp + Math.sin(x / (W / 6) + t * .27 * k) * amp * .35; x < 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(201,162,78,0)'); g.addColorStop(.5, `rgba(227,192,109,${alpha})`); g.addColorStop(1, 'rgba(201,162,78,0)');
+    ctx.strokeStyle = g; ctx.lineWidth = w; ctx.stroke();
   }
-  function size() { dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
   function draw(now) {
-    const t = (now - t0) / 1000;
-    ctx.clearRect(0, 0, W, H);
-    // grid
-    ctx.strokeStyle = 'rgba(255,255,255,.035)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let x = (-(t * 8) % 48); x < W; x += 48) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-    for (let y = 0; y < H; y += 48) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
-    ctx.stroke();
-    // trade routes with moving cargo dots
-    const P = n => [n[0] * W, n[1] * H];
-    routes.forEach(r => {
-      const [ax, ay] = P(r.a), [bx, by] = P(r.b), cx = (ax + bx) / 2, cy = Math.min(ay, by) - Math.abs(bx - ax) * .25;
-      ctx.strokeStyle = 'rgba(201,162,78,.13)'; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by); ctx.stroke(); ctx.setLineDash([]);
-      const u = (r.s + t * r.v) % 1, x = (1 - u) * (1 - u) * ax + 2 * (1 - u) * u * cx + u * u * bx, y = (1 - u) * (1 - u) * ay + 2 * (1 - u) * u * cy + u * u * by;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 9); g.addColorStop(0, 'rgba(227,192,109,.9)'); g.addColorStop(1, 'rgba(227,192,109,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill();
-    });
-    routes.nodes.forEach((n, i) => { const [x, y] = P(n), k = .5 + .5 * Math.sin(t * 2 + i); ctx.fillStyle = 'rgba(227,192,109,.55)'; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(227,192,109,${.25 * (1 - k)})`; ctx.beginPath(); ctx.arc(x, y, 4 + 10 * k, 0, 7); ctx.stroke(); });
-    // price line (upper band) with gold area
-    const step = 14, off = (t * 18) % step, sh = Math.floor(t * 18 / step);
-    const lv = i => line[(i + sh) % line.length], top = H * .08, bh = H * .3;
-    ctx.beginPath(); for (let i = 0, x = -off; x < W + step; i++, x += step) { const y = top + bh * (1 - lv(i) / 100); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-    ctx.strokeStyle = 'rgba(227,192,109,.5)'; ctx.lineWidth = 1.6; ctx.shadowColor = 'rgba(227,192,109,.6)'; ctx.shadowBlur = 8; ctx.stroke(); ctx.shadowBlur = 0;
-    ctx.lineTo(W + step, top + bh); ctx.lineTo(-off, top + bh); ctx.closePath();
-    const ag = ctx.createLinearGradient(0, top, 0, top + bh); ag.addColorStop(0, 'rgba(201,162,78,.12)'); ag.addColorStop(1, 'rgba(201,162,78,0)'); ctx.fillStyle = ag; ctx.fill();
-    // candlesticks (lower band) + moving average
-    const cw = W < 640 ? 7 : 9, gap = W < 640 ? 5 : 7, pitch = cw + gap, coff = (t * 12) % pitch, csh = Math.floor(t * 12 / pitch);
-    const n = Math.ceil(W / pitch) + 2, vis = []; for (let i = 0; i < n; i++) vis.push(candles[(i + csh) % candles.length]);
-    let lo = Infinity, hi = -Infinity; vis.forEach(c => { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); });
-    const cTop = H * .55, cH = H * .36, Y = v => cTop + cH * (1 - (v - lo) / ((hi - lo) || 1));
-    vis.forEach((c, i) => {
-      const x = i * pitch - coff, up = c.c >= c.o; ctx.strokeStyle = ctx.fillStyle = up ? 'rgba(74,222,128,.32)' : 'rgba(248,113,113,.3)';
-      ctx.beginPath(); ctx.moveTo(x + cw / 2, Y(c.h)); ctx.lineTo(x + cw / 2, Y(c.l)); ctx.lineWidth = 1; ctx.stroke();
-      const y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c)); ctx.fillRect(x, y1, cw, Math.max(1.5, y2 - y1));
-    });
-    ctx.beginPath(); vis.forEach((c, i) => { const a = vis.slice(Math.max(0, i - 6), i + 1), m = a.reduce((s, k) => s + k.c, 0) / a.length, x = i * pitch - coff + cw / 2; i ? ctx.lineTo(x, Y(m)) : ctx.moveTo(x, Y(m)); });
-    ctx.strokeStyle = 'rgba(96,165,250,.35)'; ctx.lineWidth = 1.4; ctx.stroke();
+    const t = now / 1000; ctx.clearRect(0, 0, W, H);
+    wave(t, 1, H * .05, H * .72, .32, 1.2); wave(t, -.7, H * .07, H * .76, .14, 1); wave(t, .5, H * .04, H * .8, .08, .8);
+    dust.forEach(d => { const y = ((d.y - t * d.v) % H + H) % H, a = d.a * (.55 + .45 * Math.sin(t * .8 + d.p));
+      ctx.fillStyle = `rgba(227,192,109,${a})`; ctx.beginPath(); ctx.arc(d.x + Math.sin(t * .3 + d.p) * 6, y, d.r, 0, 7); ctx.fill(); });
   }
-  function loop(now) {
-    if ($('#login').hidden) { cv._run = false; return; }
-    if (now - last > 33) { last = now; draw(now); }
-    requestAnimationFrame(loop);
-  }
-  seed(); size(); if (!cv._rz) { cv._rz = true; addEventListener('resize', () => { size(); if (still || !cv._run) draw(performance.now()); }); }
+  function loop(now) { if ($('#login').hidden) { cv._run = false; return; } if (now - last > 33) { last = now; draw(now); } requestAnimationFrame(loop); }
+  size(); if (!cv._rz) { cv._rz = true; addEventListener('resize', () => { size(); draw(performance.now()); }); }
   if (still) { draw(performance.now()); cv._run = false; } else requestAnimationFrame(loop);
 }
 $('#loginForm').onsubmit = async e => {
