@@ -5,7 +5,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOJAS = { PY: { nome: 'Paraguay', cur: 'USD' }, SP: { nome: 'São Paulo', cur: 'BRL' } };
 const PAYS = ['PIX / Transf.', 'USDT', 'EFETIVO'];
-const TITLES = { dash: 'Dashboard', PY: 'Vendas Paraguay', SP: 'Vendas São Paulo', orc: 'Orçamentos', hist: 'Histórico de vendas', cli: 'Clientes', forn: 'Negócios / Fornecedores', tab: 'Tabela WhatsApp', stock: 'Estoque Geral', stPY: 'Estoque 01 - PY', stSP: 'Estoque 02 - SP', prod: 'Produtos', buy: 'Compras/Entradas', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', bped: 'Pedidos WhatsApp', shop: 'Loja online' };
+const TITLES = { dash: 'Dashboard', PY: 'Vendas PY', SP: 'Vendas SP', orc: 'Presupuestos', hist: 'Histórico de vendas', cli: 'Clientes', forn: 'Negócios / Fornecedores', tab: 'Tabela WhatsApp', stock: 'Estoque Geral', stPY: 'Estoque 01 - PY', stSP: 'Estoque 02 - SP', prod: 'Produtos', buy: 'Compras/Entradas', imp: 'Importações', fx: 'Câmbio', users: 'Usuários', nota: 'Impressão da nota', bot: 'Bot WhatsApp', bped: 'Pedidos WhatsApp', shop: 'Loja online' };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 const S = { v: null, rate: null, settings: null, historico: [], users: [], products: [], sales: [], purchases: [], imports: [], transfers: [], trfItems: [], quotes: [], orcItems: [], me: null, tab: null,
